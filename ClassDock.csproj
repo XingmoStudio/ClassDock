@@ -36,6 +36,14 @@
     <OutputPath>bin\AnyCPU\$(Configuration)\</OutputPath>
   </PropertyGroup>
 
+  <!--
+    GitHub Actions 兼容：CI 只有一条普通 dotnet build，且固定校验 bin\{Platform}\{Configuration}\dist。
+    这里在 CI 环境下自动开启变体组装，其余本地构建仍保持“按需组装”的快速模式。
+  -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <AssembleVariants Condition="'$(AssembleVariants)' == ''">true</AssembleVariants>
+  </PropertyGroup>
+
   <!-- 供 AppSettings 设置调试功能的编译期默认值；Release 不定义此常量。 -->
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <DefineConstants>$(DefineConstants);CLASSDOCK_DEBUG</DefineConstants>
@@ -81,8 +89,11 @@
     普通 Build 想强制组装：dotnet build -p:AssembleVariants=true
   -->
   <PropertyGroup>
-    <DistRoot>$(MSBuildProjectDirectory)\bin\AnyCPU\$(Configuration)\dist</DistRoot>
-    <LauncherStage>$(MSBuildProjectDirectory)\bin\AnyCPU\$(Configuration)\_launcher</LauncherStage>
+    <!-- 本地沿用 bin\AnyCPU 布局；CI 沿用 bin\{Platform}，与 .github 工作流的校验路径一致 -->
+    <VariantsRoot Condition="'$(VariantsRoot)' == '' and '$(GITHUB_ACTIONS)' == 'true'">$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)</VariantsRoot>
+    <VariantsRoot Condition="'$(VariantsRoot)' == ''">$(MSBuildProjectDirectory)\bin\AnyCPU\$(Configuration)</VariantsRoot>
+    <DistRoot>$(VariantsRoot)\dist</DistRoot>
+    <LauncherStage>$(VariantsRoot)\_launcher</LauncherStage>
   </PropertyGroup>
 
   <ItemGroup>
