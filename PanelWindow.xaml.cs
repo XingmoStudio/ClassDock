@@ -20,7 +20,7 @@ public sealed partial class PanelWindow : Window
     /// <summary>窗口的原生句柄（HWND），用于前台窗口轮询判定焦点归属。</summary>
     public IntPtr Hwnd { get; }
 
-    /// <summary>点击“屏幕批注”入口时触发（由 BarWindow 负责切换到批注界面）。</summary>
+    /// <summary>点击“批注”入口时触发（由 BarWindow 负责切换到批注界面）。</summary>
     public event Action? AnnotationRequested;
 
     public PanelWindow()
@@ -34,6 +34,7 @@ public sealed partial class PanelWindow : Window
         // 面板跟随统一主题，功能图标使用应用强调色（设置按钮保持默认样式）
         AppTheme.Apply(Root);
         AnnotationIcon.Foreground = AppTheme.AccentBrush;
+        ScreenshotIcon.Foreground = AppTheme.AccentBrush;
         Closed += (_, _) => AppTheme.Unapply(Root);
 
         var presenter = AppWindow.Presenter as OverlappedPresenter;
@@ -54,11 +55,7 @@ public sealed partial class PanelWindow : Window
         AppWindow.MoveAndResize(new RectInt32(closedXpx, topPx, widthPx, heightPx));
     }
 
-    private void OnSettingsClick(object sender, RoutedEventArgs e)
-    {
-        var win = new SettingsWindow();
-        win.Activate();
-    }
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => SettingsWindow.ShowOrActivate();
 
     private void OnAnnotationClick(object sender, RoutedEventArgs e)
         => AnnotationRequested?.Invoke();

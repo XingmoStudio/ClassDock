@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Foundation;
 using Windows.Graphics;
@@ -189,6 +190,77 @@ public sealed partial class AnnotationCanvasWindow : Window
     /// <summary>窗口的原生句柄（HWND）。</summary>
     public IntPtr Hwnd { get; }
 
+    // ── 擦除模式下隐藏系统光标 ──
+    // WinUI 3 没有直接隐藏鼠标光标的 API，这里拦截窗口的 WM_SETCURSOR：
+    // 橡皮工具下、指针位于画布区域（不在右侧工具/设置面板上）时把光标置空并返回 TRUE。
+    private const int GWLP_WNDPROC = -4;
+    private const int WM_SETCURSOR = 0x0020;
+    private const int WM_NCDESTROY = 0x0082;
+    private const int HTCLIENT = 1;
+    private const int IDC_ARROW = 32512;
+
+    private delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    private WndProcDelegate? _wndProc;
+    private IntPtr _oldWndProc;
+    private bool _overUiPanel;   // 指针当前是否落在右侧工具/设置面板上（面板上保留系统光标）
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtrW(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    private static extern IntPtr SetWindowLongW(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("user32.dll", EntryPoint = "CallWindowProcW")]
+    private static extern IntPtr CallWindowProcW(IntPtr lpPrevWndFunc, IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetCursor(IntPtr hCursor);
+
+    [DllImport("user32.dll", EntryPoint = "LoadCursorW")]
+    private static extern IntPtr LoadCursorW(IntPtr hInstance, IntPtr lpCursorName);
+
+    /// <summary>替换窗口过程（32/64 位导出不同）。</summary>
+    private static IntPtr SetWindowProc(IntPtr hWnd, IntPtr proc)
+        => IntPtr.Size == 8
+            ? SetWindowLongPtrW(hWnd, GWLP_WNDPROC, proc)
+            : SetWindowLongW(hWnd, GWLP_WNDPROC, proc);
+
+    private void InstallCursorHook()
+    {
+        var proc = new WndProcDelegate(CursorWndProc);
+        _oldWndProc = SetWindowProc(Hwnd, Marshal.GetFunctionPointerForDelegate(proc));
+        // 替换失败（返回 0）时不保留委托：窗口过程仍是原来的，行为不受影响
+        if (_oldWndProc != IntPtr.Zero) _wndProc = proc;
+    }
+
+    private IntPtr CursorWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        if (msg == WM_SETCURSOR)
+        {
+            // lParam 低字为命中测试码：只在客户区、橡皮工具、且不在工具面板上时隐藏
+            if (((long)lParam & 0xFFFF) == HTCLIENT
+                && _tool == AnnotationTool.Eraser && !_overUiPanel)
+            {
+                SetCursor(IntPtr.Zero);
+                return 1;   // TRUE：已处理，系统不再重设光标
+            }
+        }
+        else if (msg == WM_NCDESTROY)
+        {
+            var result = CallWindowProcW(_oldWndProc, hWnd, msg, wParam, lParam);
+            if (_oldWndProc != IntPtr.Zero) SetWindowProc(hWnd, _oldWndProc);
+            _wndProc = null;
+            return result;
+        }
+        return CallWindowProcW(_oldWndProc, hWnd, msg, wParam, lParam);
+    }
+
+    /// <summary>恢复默认箭头光标（切走橡皮工具或关闭窗口时调用）。</summary>
+    private static void RestoreSystemCursor()
+        => SetCursor(LoadCursorW(IntPtr.Zero, (IntPtr)IDC_ARROW));
+
     /// <summary>按 Esc 请求退出批注（由 BarWindow 负责收尾）。</summary>
     public event Action? ExitRequested;
 
@@ -198,6 +270,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         InitializeComponent();
         App.ApplyWindowIcon(AppWindow);
         Hwnd = WindowNative.GetWindowHandle(this);
+        InstallCursorHook();
 
         var presenter = AppWindow.Presenter as OverlappedPresenter;
         presenter?.SetBorderAndTitleBar(false, false);
@@ -227,6 +300,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         AppTheme.Changed += OnAppThemeChanged;
         Closed += (_, _) =>
         {
+            RestoreSystemCursor();
             AppTheme.Changed -= OnAppThemeChanged;
             AppTheme.Unapply(Root);
             if (_softRenderHooked) Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnSoftInkRender;
@@ -244,6 +318,12 @@ public sealed partial class AnnotationCanvasWindow : Window
         RulerLayer.PointerReleased += OnRulerPointerReleased;
         RulerLayer.PointerCaptureLost += OnRulerPointerCaptureLost;
         RulerLayer.PointerWheelChanged += OnRulerPointerWheelChanged;
+
+        // 工具面板里的按钮可能把 PointerMoved 标记为已处理，这里强制再收一份，
+        // 保证 _overUiPanel 始终能反映指针是否在面板上（面板上不隐藏光标）
+        Root.AddHandler(UIElement.PointerMovedEvent,
+            new PointerEventHandler((_, e) => _overUiPanel = IsOverUiPanel(e.OriginalSource)),
+            handledEventsToo: true);
     }
 
     /// <summary>按钮内容 = Viewbox + Path，取出其中的 Path 以便切换选中态颜色。
@@ -353,6 +433,8 @@ public sealed partial class AnnotationCanvasWindow : Window
         FinishAllSessions();
         _tool = tool;
         HideEraserVisual();
+        // 离开橡皮工具时立即恢复系统光标（隐藏由 WM_SETCURSOR 拦截负责）
+        if (tool != AnnotationTool.Eraser) RestoreSystemCursor();
         // 切走对应工具时收起它的设置面板
         if (tool != AnnotationTool.Pen) HidePenPanel();
         if (tool != AnnotationTool.Eraser) HideEraserPanel();
@@ -2668,6 +2750,8 @@ public sealed partial class AnnotationCanvasWindow : Window
     {
         var point = e.GetCurrentPoint(Root);
         var p = point.Position;
+        // 记录指针是否在工具面板上：橡皮模式下据此决定是否隐藏系统光标
+        _overUiPanel = IsOverUiPanel(e.OriginalSource);
 
         // 没有对应会话（例如按下时被交互模式过滤）：贴图仍跟随，与旧行为一致
         if (!_sessions.TryGetValue(e.Pointer.PointerId, out var session))
@@ -2736,7 +2820,11 @@ public sealed partial class AnnotationCanvasWindow : Window
     };
 
     /// <summary>指针离开画布：隐藏橡皮贴图。</summary>
-    private void OnPointerExited(object sender, PointerRoutedEventArgs e) => HideEraserVisual();
+    private void OnPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        _overUiPanel = false;
+        HideEraserVisual();
+    }
 
     /// <summary>指针抬起：释放捕获并结束该指针的会话。</summary>
     private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
@@ -3205,6 +3293,9 @@ public sealed partial class AnnotationCanvasWindow : Window
     /// <summary>淡出后执行 onDone（由调用方关闭窗口）。「动画级别=无」时立即回调。</summary>
     public void PlayExit(Action onDone)
     {
+        // 退出批注时若正处于橡皮模式，先恢复系统光标（窗口随后只是隐藏而非关闭）
+        RestoreSystemCursor();
+
         if (AppSettings.AnimationLevel == AnimationLevel.None)
         {
             onDone();

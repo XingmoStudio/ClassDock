@@ -42,7 +42,7 @@
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="2">
-                        <!-- 屏幕批注入口 -->
+                        <!-- 批注入口 -->
                         <Button
                             x:Name="AnnotationButton"
                             Height="44"
@@ -72,7 +72,39 @@
                                     VerticalAlignment="Center"
                                     FontSize="14"
                                     Foreground="{ThemeResource AppTextBrush}"
-                                    Text="屏幕批注" />
+                                    Text="批注" />
+                            </Grid>
+                        </Button>
+
+                        <!-- 屏幕截图入口（点击行为待接入） -->
+                        <Button
+                            x:Name="ScreenshotButton"
+                            Height="44"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            VerticalContentAlignment="Center"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            CornerRadius="6"
+                            Padding="12,0">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <PathIcon
+                                    x:Name="ScreenshotIcon"
+                                    Width="20"
+                                    Height="20"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Data="M4 5a1 1 0 0 0-1 1v.5a.5.5 0 1 1-1 0V6c0-1.1.9-2 2-2h.5a.5.5 0 0 1 0 1z M3 13a1 1 0 0 0 1 1h.25a.5.5 0 0 1 0 1H4a2 2 0 0 1-2-2v-.5a.5.5 0 0 1 1 0z M3 8.5a.5.5 0 0 0-1 0v2a.5.5 0 1 0 1 0z M16 5a1 1 0 0 1 1 1v.5a.5.5 0 0 0 1 0V6a2 2 0 0 0-2-2h-.5a.5.5 0 0 0 0 1z M16 14a1 1 0 0 0 1-1v-.5a.5.5 0 0 1 1 0v.5a2 2 0 0 1-2 2h-.25a.5.5 0 0 1 0-1z M17.5 8a.5.5 0 0 0-.5.5v2a.5.5 0 1 0 1 0v-2a.5.5 0 0 0-.5-.5 M6.5 4a.5.5 0 0 0 0 1H9a.5.5 0 1 0 0-1z M10.5 4.5c0-.28.22-.5.5-.5h2.5a.5.5 0 0 1 0 1H11a.5.5 0 0 1-.5-.5 M7.22 8.09a.5.5 0 0 0-.14.69l2.31 3.48-1.23 1.85a2 2 0 0 0-2.51 2.64 2 2 0 1 0 3.34-2.08l1-1.51L11 14.67a2 2 0 1 0 .84-.55l-1.24-1.86-.6-.9L7.9 8.23a.5.5 0 0 0-.7-.14M12.5 17a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-5 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2 M10.6 10.45L11.2 11.35L12.92 8.78a.5.5 0 0 0-.14-.7.5.5 0 0 0-.7.15z" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    FontSize="14"
+                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Text="屏幕截图" />
                             </Grid>
                         </Button>
                     </StackPanel>

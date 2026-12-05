@@ -29,6 +29,30 @@ public sealed partial class SettingsWindow : Window
     private static readonly SolidColorBrush SelectedBackground = new();
     private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
 
+    /// <summary>当前打开的设置窗口：只允许存在一个，重复打开时激活已有窗口。</summary>
+    private static SettingsWindow? _instance;
+
+    /// <summary>打开设置窗口；已有实例时恢复并置前，避免同时开出多个设置页。</summary>
+    public static void ShowOrActivate()
+    {
+        if (_instance is not null)
+        {
+            // 最小化状态下先还原，否则 Activate 只会闪一下任务栏
+            if (_instance.AppWindow.Presenter is OverlappedPresenter
+                { State: OverlappedPresenterState.Minimized } presenter)
+            {
+                presenter.Restore();
+            }
+            _instance.Activate();
+            return;
+        }
+
+        var window = new SettingsWindow();
+        _instance = window;
+        window.Closed += (_, _) => _instance = null;
+        window.Activate();
+    }
+
     private Button? _selectedNav;       // 当前选中的导航按钮（用于切换选中态底色）
     private Border? _selectedAccent;    // 当前选中按钮的强调色竖条
     private bool _loadingSettings;      // 加载设置中，屏蔽 Checked 回调以避免误触保存

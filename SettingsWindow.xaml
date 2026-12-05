@@ -774,18 +774,13 @@
                             Text="!因本页引发错误导致软件崩溃概不负责。" />
 
                         <!-- 调试页开关：关闭后侧边栏不再显示，需通过版本号连点重新启用 -->
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="4">
                                     <TextBlock
                                         FontSize="14"
                                         FontWeight="SemiBold"
-                                        Text="启用测试与调试页" />
+                                        Foreground="{ThemeResource AppTertiaryTextBrush}" Text="启用测试与调试页" />
                                     <TextBlock
                                         FontSize="12"
                                         Foreground="{ThemeResource AppSecondaryTextBrush}"
@@ -803,17 +798,12 @@
                             </Grid>
                         </Border>
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="抛出错误测试" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="抛出错误测试" />
 
                                 <TextBlock
                                     Margin="0,2,0,0"
@@ -835,17 +825,12 @@
                             </StackPanel>
                         </Border>
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="多开实例" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="多开实例" />
 
                                 <Grid Margin="0,6,0,0">
                                     <Grid.ColumnDefinitions>
@@ -877,17 +862,12 @@
                         </Border>
 
                         <!-- 手动触发事件 -->
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="手动触发事件" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="手动触发事件" />
 
                                 <TextBlock
                                     Margin="0,2,0,0"
@@ -978,17 +958,12 @@
                         </Border>
 
                         <!-- 日志 -->
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="日志" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="日志" />
                                 <TextBlock
                                     Margin="0,2,0,0"
                                     FontSize="12"
@@ -1027,17 +1002,12 @@
                             TextWrapping="Wrap"
                             Text="调整应用的明暗主题与强调色；跟随系统时会自动响应 Windows 的深浅色切换。" />
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="主题" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="主题" />
 
                                 <!-- 应用主题 -->
                                 <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
@@ -1130,17 +1100,12 @@
                             </StackPanel>
                         </Border>
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="动画" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="动画" />
 
                                 <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
                                     <StackPanel Spacing="4">
@@ -1167,17 +1132,12 @@
                             </StackPanel>
                         </Border>
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="侧边栏" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="侧边栏" />
 
                                 <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
                                     <StackPanel Spacing="4">
@@ -1221,17 +1181,12 @@
                             TextWrapping="Wrap"
                             Text="应用启动方式与异常处理等基础行为。" />
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="行为" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="行为" />
 
                                 <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
                                     <StackPanel Spacing="4">
@@ -1307,17 +1262,12 @@
                             TextWrapping="Wrap"
                             Text="查看数据占用，备份或重置本地配置。" />
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="存储" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="存储" />
 
                                 <Grid Margin="0,10,0,0" ColumnSpacing="24">
                                     <Grid.ColumnDefinitions>
@@ -1374,17 +1324,12 @@
                             </StackPanel>
                         </Border>
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="配置" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="配置" />
 
                                 <TextBlock
                                     Margin="0,6,0,0"
@@ -1424,19 +1369,15 @@
                             FontSize="13"
                             Foreground="{ThemeResource AppSecondaryTextBrush}"
                             TextWrapping="Wrap"
-                            Text="屏幕批注窗口处于前台时生效。" />
+                            Text="批注窗口处于前台时生效。" />
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="屏幕批注" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}"
+                                    Text="批注" />
 
                                 <Grid Margin="0,10,0,0" ColumnDefinitions="180,*">
                                     <TextBlock
@@ -1476,7 +1417,7 @@
                                         FontSize="13"
                                         Foreground="{ThemeResource AppSecondaryTextBrush}"
                                         Text="Esc" />
-                                    <TextBlock Grid.Column="1" FontSize="13" Text="退出屏幕批注" />
+                                    <TextBlock Grid.Column="1" FontSize="13" Text="退出批注" />
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -1497,19 +1438,14 @@
                             FontSize="13"
                             Foreground="{ThemeResource AppSecondaryTextBrush}"
                             TextWrapping="Wrap"
-                            Text="这些设置会在下一次进入屏幕批注时生效。" />
+                            Text="这些设置会在下一次进入批注时生效。" />
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="交互模式" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="交互模式" />
 
                                 <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
                                     <StackPanel Spacing="4">
@@ -1559,17 +1495,12 @@
                             </StackPanel>
                         </Border>
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="书写" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="书写" />
 
                                 <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
                                     <StackPanel Spacing="4">
@@ -1666,17 +1597,12 @@
                             </StackPanel>
                         </Border>
 
-                        <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
-                            BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="16,14,16,16">
+                        <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Text="橡皮" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="橡皮" />
 
                                 <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
                                     <StackPanel Spacing="4">

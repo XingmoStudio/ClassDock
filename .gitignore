@@ -26,3 +26,5 @@ artifacts/
 .screenshots/
 .idea/
 *.swp
+.trae/
+

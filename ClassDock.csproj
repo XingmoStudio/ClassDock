@@ -26,9 +26,12 @@
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <!-- 使用自定义 Program.cs 入口（非打包应用需要） -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-    <!-- Debug / Release 默认都组装“启动器 ClassDock.exe + App-{版本} 核心”。
-         主程序内部 publish 会通过命令行覆盖为 false，避免递归组装。 -->
-    <AssembleVariants>true</AssembleVariants>
+    <!--
+      变体组装开关（空 / true / false）：
+        空     普通 Build 不组装 dist，只有显式 dotnet publish 才自动组装
+        true   普通 Build 或 publish 都强制组装（dotnet build -p:AssembleVariants=true）
+        false  强制不组装（主程序内部 publish 用它避免递归）
+    -->
     <!-- 常规编译输出也统一归入 AnyCPU，避免额外生成 bin\Debug / bin\Release。 -->
     <OutputPath>bin\AnyCPU\$(Configuration)\</OutputPath>
   </PropertyGroup>
@@ -70,16 +73,46 @@
   </ItemGroup>
 
   <!--
-    发布布局（每次 build 自动产出，无需手工改名）：
+    发布布局（显式 dotnet publish 时自动产出；普通 Build 不再触发，构建速度大幅提升）：
       dist\ClassDock-{版本}-{变体}\ClassDock.exe        启动器（自带运行时）
       dist\ClassDock-{版本}-{变体}\App-{版本}\           主程序与运行库/.pri/.xbf/Assets
       dist\ClassDock-{版本}-{变体}\data\                运行时生成，构建不参与
     变体名与 self-contained 参数来自 Packaging\Variants.props。
+    普通 Build 想强制组装：dotnet build -p:AssembleVariants=true
   -->
-  <Target Name="AssembleVariants" AfterTargets="Build" Condition="'$(AssembleVariants)' != 'false'">
+  <PropertyGroup>
+    <DistRoot>$(MSBuildProjectDirectory)\bin\AnyCPU\$(Configuration)\dist</DistRoot>
+    <LauncherStage>$(MSBuildProjectDirectory)\bin\AnyCPU\$(Configuration)\_launcher</LauncherStage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 启动器增量输入：只有源码/工程/版本号/图标变化时才重新裁剪发布 -->
+    <LauncherSource Include="$(MSBuildProjectDirectory)\Launcher\**\*.cs;
+                              $(MSBuildProjectDirectory)\Launcher\*.csproj;
+                              $(MSBuildProjectDirectory)\Directory.Build.props;
+                              $(MSBuildProjectDirectory)\Assets\AppIcon.ico"
+                    Exclude="$(MSBuildProjectDirectory)\Launcher\bin\**;
+                             $(MSBuildProjectDirectory)\Launcher\obj\**" />
+  </ItemGroup>
+
+  <!-- 兼容旧用法：dotnet build -p:AssembleVariants=true 时在 Build 后组装 -->
+  <Target Name="AssembleVariantsOnBuild" AfterTargets="Build" Condition="'$(AssembleVariants)' == 'true'">
+    <CallTarget Targets="AssembleVariants" />
+  </Target>
+
+  <!-- 启动器单文件裁剪发布很慢，单独做成增量目标；暂存目录保留，供下次时间戳比较 -->
+  <Target Name="PublishLauncher"
+          Inputs="@(LauncherSource)"
+          Outputs="$(LauncherStage)\ClassDock.exe">
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\Launcher\ClassDock.Launcher.csproj&quot; -c $(Configuration) -o &quot;$(LauncherStage)&quot; --nologo" />
+  </Target>
+
+  <!-- 普通 Build 不触发；dotnet publish 自动触发，或显式 -p:AssembleVariants=true -->
+  <Target Name="AssembleVariants"
+          AfterTargets="Publish"
+          Condition="'$(AssembleVariants)' != 'false' and '$(_VariantsAssembled)' != 'true'">
     <PropertyGroup>
-      <DistRoot>$(MSBuildProjectDirectory)\bin\AnyCPU\$(Configuration)\dist</DistRoot>
-      <LauncherStage>$(DistRoot)\_launcher</LauncherStage>
+      <_VariantsAssembled>true</_VariantsAssembled>
     </PropertyGroup>
 
     <ItemGroup>
@@ -90,15 +123,14 @@
     </ItemGroup>
 
     <!-- 启动器只发布一次，两个变体共用同一份（自带运行时，不依赖目标机 .NET） -->
-    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\Launcher\ClassDock.Launcher.csproj&quot; -c $(Configuration) -o &quot;$(LauncherStage)&quot; --nologo" />
+    <CallTarget Targets="PublishLauncher" />
 
-    <!-- 主程序：每个变体独立输出，目录名带变体后缀，互不覆盖 -->
+    <!-- 主程序：每个变体独立输出，目录名带变体后缀，互不覆盖；依赖外层已完成还原 -->
     <RemoveDir Directories="@(PackageVariant->'$(DistRoot)\ClassDock-$(Version)-%(Identity)')" />
-    <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c $(Configuration) -p:Platform=$(Platform) -r win-x64 -p:SelfContained=%(PackageVariant.SelfContained) -p:AssembleVariants=false -o &quot;$(DistRoot)\ClassDock-$(Version)-%(PackageVariant.Identity)\App-$(Version)&quot; --nologo" />
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c $(Configuration) -p:Platform=$(Platform) -r win-x64 -p:SelfContained=%(PackageVariant.SelfContained) -p:AssembleVariants=false -o &quot;$(DistRoot)\ClassDock-$(Version)-%(PackageVariant.Identity)\App-$(Version)&quot; --no-restore --nologo" />
 
     <Copy SourceFiles="$(LauncherStage)\ClassDock.exe"
           DestinationFolder="$(DistRoot)\ClassDock-$(Version)-%(PackageVariant.Identity)" />
-    <RemoveDir Directories="$(LauncherStage)" />
 
     <Message Importance="high" Text="变体输出：$(DistRoot)\ClassDock-$(Version)-%(PackageVariant.Identity)" />
   </Target>
