@@ -65,7 +65,10 @@ jobs:
             $channelKey = $env:CHANNEL_INPUT.Trim().ToLowerInvariant()
             $channelSource = '手动触发输入'
           } else {
-            $commitMessage = git log -1 --pretty=%B
+            # git log 输出可能是多行数组；对数组使用 -match 不会填充 $Matches，
+            # 先拼成单个字符串，避免 $Matches[1] 为 $null。
+            $commitMessage = (git log -1 --pretty=%B) -join "`n"
+            $Matches = $null
             if ($commitMessage -match '\[channel:\s*([A-Za-z0-9._-]+)\s*\]') {
               $channelKey = $Matches[1].ToLowerInvariant()
               $channelSource = '提交信息标记'
