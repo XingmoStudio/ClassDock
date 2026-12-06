@@ -266,24 +266,24 @@ jobs:
 
           # 用单引号 here-string 保持 Markdown 反引号原样，再替换占位符。
           $body = @'
-> [!CAUTION]
-> 这是自动构建版本，无法保证稳定性，请勿提交此版本的 Issues。
+          > [!CAUTION]
+          > 这是自动构建版本，无法保证稳定性，请勿提交此版本的 Issues。
 
-通道：{{CHANNEL_NAME}}（始终标记为预发布）
-通道来源：{{CHANNEL_SOURCE}}
-构建时间：{{BUILD_TIME}}
-版本：{{VERSION}}
+          通道：{{CHANNEL_NAME}}（始终标记为预发布）
+          通道来源：{{CHANNEL_SOURCE}}
+          构建时间：{{BUILD_TIME}}
+          版本：{{VERSION}}
 
-提交信息：
-{{COMMIT_MSG}}
+          提交信息：
+          {{COMMIT_MSG}}
 
-| 变体 | 说明 |
-| --- | --- |
-| `{{VARIANT_FULL}}` | 框架依赖，需安装 .NET 10 Desktop Runtime（x64） |
-| `{{VARIANT_SELF_CONTAINED}}` | 自带运行时，解压即用 |
+          | 变体 | 说明 |
+          | --- | --- |
+          | `{{VARIANT_FULL}}` | 框架依赖，需安装 .NET 10 Desktop Runtime（x64） |
+          | `{{VARIANT_SELF_CONTAINED}}` | 自带运行时，解压即用 |
 
-解压后目录结构：根目录 `ClassDock.exe`（启动器）+ `App-{{VERSION}}` 目录（主程序与运行库）；`data` 目录在首次运行时自动创建，不在压缩包内。
-'@
+          解压后目录结构：根目录 `ClassDock.exe`（启动器）+ `App-{{VERSION}}` 目录（主程序与运行库）；`data` 目录在首次运行时自动创建，不在压缩包内。
+          '@
           $body = $body.Replace('{{VERSION}}', $env:VERSION)
           $body = $body.Replace('{{CHANNEL_NAME}}', $env:CHANNEL_NAME)
           $body = $body.Replace('{{CHANNEL_SOURCE}}', $env:CHANNEL_SOURCE)
