@@ -486,9 +486,9 @@ public sealed partial class SettingsWindow : Window
         GeneralChildren.Visibility = !_collapsed && _generalExpanded ? Visibility.Visible : Visibility.Collapsed;
         ToolsChildren.Visibility = !_collapsed && _toolsExpanded ? Visibility.Visible : Visibility.Collapsed;
         IntegrationsChildren.Visibility = !_collapsed && _integrationsExpanded ? Visibility.Visible : Visibility.Collapsed;
-        GeneralChevronIcon.Glyph = _generalExpanded ? "\uE70D" : "\uE70E";
-        ToolsChevronIcon.Glyph = _toolsExpanded ? "\uE70D" : "\uE70E";
-        IntegrationsChevronIcon.Glyph = _integrationsExpanded ? "\uE70D" : "\uE70E";
+        GeneralChevronIcon.Symbol = _generalExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
+        ToolsChevronIcon.Symbol = _toolsExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
+        IntegrationsChevronIcon.Symbol = _integrationsExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
     }
 
     /// <summary>汉堡键：收起/展开侧边栏，附带宽度渐变与文字淡入淡出动画。</summary>

@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
+using SymbolIcon = FluentIcons.WinUI.SymbolIcon;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -296,7 +297,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         AppTheme.Apply(Root);
         ApplyAnnotTheme();
         RefreshAccent();
-        IconOf(PenButton).Fill = AccentBrush;
+        IconOf(PenButton).Foreground = AccentBrush;
         AppTheme.Changed += OnAppThemeChanged;
         Closed += (_, _) =>
         {
@@ -326,9 +327,9 @@ public sealed partial class AnnotationCanvasWindow : Window
             handledEventsToo: true);
     }
 
-    /// <summary>按钮内容 = Viewbox + Path，取出其中的 Path 以便切换选中态颜色。
-    /// （Path 上不能写 x:Name——XamlCompiler 会静默崩溃；也不支持 AncestorType 绑定。）</summary>
-    private static Path IconOf(ButtonBase button) => (Path)((Viewbox)button.Content).Child;
+    /// <summary>按钮内容 = ic:SymbolIcon，取出它以便切换选中态颜色（Foreground）。
+    /// 画刷是共享 SolidColorBrush 实例，改 Color 即所有引用处同步生效。</summary>
+    private static SymbolIcon IconOf(ButtonBase button) => (SymbolIcon)button.Content;
 
     // ── 橡皮贴图：跟随指针移动，压在最上层，不参与命中测试；只在绘制区域显示 ──
 
@@ -404,7 +405,7 @@ public sealed partial class AnnotationCanvasWindow : Window
     private void OnToolClick(object sender, RoutedEventArgs e)
     {
         var clicked = (ToggleButton)sender;
-        var tools = new (ToggleButton Button, Path Icon)[]
+        var tools = new (ToggleButton Button, SymbolIcon Icon)[]
         {
             (PenButton, IconOf(PenButton)), (ShapesButton, IconOf(ShapesButton)),
             (EraserButton, IconOf(EraserButton)), (RulerButton, IconOf(RulerButton))
@@ -414,7 +415,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         {
             bool active = ReferenceEquals(button, clicked);
             button.IsChecked = active;
-            icon.Fill = active ? AccentBrush : NormalBrush;
+            icon.Foreground = active ? AccentBrush : NormalBrush;
         }
         AnnotationTool tool = AnnotationTool.Pen;
         if (ReferenceEquals(clicked, ShapesButton)) tool = AnnotationTool.Shapes;

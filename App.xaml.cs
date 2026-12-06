@@ -577,9 +577,10 @@ public partial class App : Application
                     Spacing = 6,
                     Children =
                     {
-                        new FontIcon
+                        new FluentIcons.WinUI.SymbolIcon
                         {
-                            Glyph = "\uE8C8",
+                            Symbol = FluentIcons.Common.Symbol.Copy,
+                            IconVariant = FluentIcons.Common.IconVariant.Regular,
                             FontSize = 14,
                             Foreground = textBrush
                         },
@@ -784,11 +785,11 @@ public partial class App : Application
                 CornerRadius = new CornerRadius(20),
                 BorderBrush = Brush(0x33, 0, 0, 0),
                 BorderThickness = new Thickness(1.5),
-                Child = new FontIcon
+                Child = new FluentIcons.WinUI.SymbolIcon
                 {
-                    Glyph = "\uE72C",
-                    FontSize = 18,
-                    FontFamily = new FontFamily("Segoe Fluent Icons"),
+                    Symbol = FluentIcons.Common.Symbol.ArrowSync,
+                    IconVariant = FluentIcons.Common.IconVariant.Regular,
+                    FontSize = 16,
                     Foreground = Brush(0xCC, 0, 0, 0)
                 }
             };

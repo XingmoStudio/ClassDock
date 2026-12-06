@@ -251,52 +251,61 @@ jobs:
           git log -1 --pretty=%B >> $env:GITHUB_ENV
           echo "EOF" >> $env:GITHUB_ENV
 
-      - name: Delete old AutoBuild release
+      - name: Publish AutoBuild release
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # tag 与包名不带通道标识：所有通道共用 rolling 的 AutoBuild Release，
-          # 每次发布先删旧 Release 再建新的，避免同名附件冲突。
-          $releaseId = gh release view AutoBuild --json id -q .id 2>$null
-
-          if ($releaseId) {
-            Write-Host "发现旧的 AutoBuild Release，正在删除..."
-            gh release delete AutoBuild --yes
-          } else {
-            Write-Host "未发现旧的 AutoBuild Release，跳过删除步骤。"
+          $ErrorActionPreference = 'Stop'
+          $tag = 'AutoBuild'
+          $zipFull = "artifacts\ClassDock-$env:VERSION-$env:VARIANT_FULL-$env:BUILD_STAMP.zip"
+          $zipSelf = "artifacts\ClassDock-$env:VERSION-$env:VARIANT_SELF_CONTAINED-$env:BUILD_STAMP.zip"
+          foreach ($f in @($zipFull, $zipSelf)) {
+            if (-not (Test-Path $f)) { throw "缺少附件：$f" }
           }
 
-          # 强制返回成功状态码，防止 gh 命令的报错导致整个 Step 失败
-          exit 0
+          # 用单引号 here-string 保持 Markdown 反引号原样，再替换占位符。
+          $body = @'
+> [!CAUTION]
+> 这是自动构建版本，无法保证稳定性，请勿提交此版本的 Issues。
 
-      - name: Create AutoBuild release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: AutoBuild
-          name: ClassDock AutoBuild
-          prerelease: ${{ env.CHANNEL_PRERELEASE == 'true' }}
-          generate_release_notes: false
-          body: |
-            > [!CAUTION]
-            > 这是自动构建版本，无法保证稳定性，请勿提交此版本的 Issues。
+通道：{{CHANNEL_NAME}}（始终标记为预发布）
+通道来源：{{CHANNEL_SOURCE}}
+构建时间：{{BUILD_TIME}}
+版本：{{VERSION}}
 
-            通道：${{ env.CHANNEL_NAME }}（${{ env.CHANNEL_PRERELEASE == 'true' && '预发布' || '正式' }}）
-            通道来源：${{ env.CHANNEL_SOURCE }}
-            构建时间：${{ env.BUILD_TIME }}
-            版本：${{ env.VERSION }}
+提交信息：
+{{COMMIT_MSG}}
 
-            提交信息：
-            ${{ env.COMMIT_MSG }}
+| 变体 | 说明 |
+| --- | --- |
+| `{{VARIANT_FULL}}` | 框架依赖，需安装 .NET 10 Desktop Runtime（x64） |
+| `{{VARIANT_SELF_CONTAINED}}` | 自带运行时，解压即用 |
 
-            | 变体 | 说明 |
-            | --- | --- |
-            | `${{ env.VARIANT_FULL }}` | 框架依赖，需安装 .NET 10 Desktop Runtime（x64） |
-            | `${{ env.VARIANT_SELF_CONTAINED }}` | 自带运行时，解压即用 |
+解压后目录结构：根目录 `ClassDock.exe`（启动器）+ `App-{{VERSION}}` 目录（主程序与运行库）；`data` 目录在首次运行时自动创建，不在压缩包内。
+'@
+          $body = $body.Replace('{{VERSION}}', $env:VERSION)
+          $body = $body.Replace('{{CHANNEL_NAME}}', $env:CHANNEL_NAME)
+          $body = $body.Replace('{{CHANNEL_SOURCE}}', $env:CHANNEL_SOURCE)
+          $body = $body.Replace('{{BUILD_TIME}}', $env:BUILD_TIME)
+          $body = $body.Replace('{{COMMIT_MSG}}', $env:COMMIT_MSG)
+          $body = $body.Replace('{{VARIANT_FULL}}', $env:VARIANT_FULL)
+          $body = $body.Replace('{{VARIANT_SELF_CONTAINED}}', $env:VARIANT_SELF_CONTAINED)
 
-            解压后目录结构：根目录 `ClassDock.exe`（启动器）+ `App-${{ env.VERSION }}` 目录（主程序与运行库）；`data` 目录在首次运行时自动创建，不在压缩包内。
-          files: |
-            artifacts/ClassDock-${{ env.VERSION }}-${{ env.VARIANT_FULL }}-${{ env.BUILD_STAMP }}.zip
-            artifacts/ClassDock-${{ env.VERSION }}-${{ env.VARIANT_SELF_CONTAINED }}-${{ env.BUILD_STAMP }}.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          $notesFile = Join-Path $env:RUNNER_TEMP 'autobuild-notes.md'
+          $body | Out-File -FilePath $notesFile -Encoding utf8
+
+          # 不删除旧 Release：复用同一个 Release 对象。这样在 GitHub UI 里对 AutoBuild
+          # 手动“置顶 Pin”一次后，后续构建只刷新附件与说明，不会清空 Pin 状态。
+          # 同时始终 --prerelease 保持预发布，create 时显式 --latest=false 不标记为最新版。
+          $exists = gh release view $tag --json id -q .id 2>$null
+          if ($exists) {
+            Write-Host "更新已有 AutoBuild Release（保留置顶 Pin 状态）..."
+            $assets = gh release view $tag --json assets -q '.[].name' 2>$null
+            foreach ($a in $assets) { if ($a) { gh release delete-asset $tag $a --yes } }
+            gh release edit $tag --title "ClassDock AutoBuild" --notes-file $notesFile --prerelease
+            gh release upload $tag $zipFull $zipSelf --clobber
+          } else {
+            Write-Host "创建新的 AutoBuild Release..."
+            gh release create $tag $zipFull $zipSelf --title "ClassDock AutoBuild" --notes-file $notesFile --prerelease --latest=false
+          }
