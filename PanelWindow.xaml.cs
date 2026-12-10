@@ -35,6 +35,9 @@ public sealed partial class PanelWindow : Window
         AppTheme.Apply(Root);
         AnnotationIcon.Foreground = AppTheme.AccentBrush;
         ScreenCut.Foreground = AppTheme.AccentBrush;
+        CaptureFullIcon.Foreground = AppTheme.AccentBrush;
+        CaptureRectIcon.Foreground = AppTheme.AccentBrush;
+        CaptureFreeIcon.Foreground = AppTheme.AccentBrush;
         Closed += (_, _) => AppTheme.Unapply(Root);
 
         var presenter = AppWindow.Presenter as OverlappedPresenter;
@@ -59,4 +62,25 @@ public sealed partial class PanelWindow : Window
 
     private void OnAnnotationClick(object sender, RoutedEventArgs e)
         => AnnotationRequested?.Invoke();
+
+    private void OnScreenshotClick(object sender, RoutedEventArgs e) => ShowScreenshotMenu();
+
+    private void OnScreenshotBackClick(object sender, RoutedEventArgs e) => ShowMainMenu();
+
+    /// <summary>切回主菜单（面板重新展开时也会调用，保证每次打开都从主菜单开始）。</summary>
+    public void ShowMainMenu()
+    {
+        MainMenuScroll.Visibility = Visibility.Visible;
+        ScreenshotMenuScroll.Visibility = Visibility.Collapsed;
+        SettingsButton.Visibility = Visibility.Visible;
+        BackButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowScreenshotMenu()
+    {
+        MainMenuScroll.Visibility = Visibility.Collapsed;
+        ScreenshotMenuScroll.Visibility = Visibility.Visible;
+        SettingsButton.Visibility = Visibility.Collapsed;
+        BackButton.Visibility = Visibility.Visible;
+    }
 }

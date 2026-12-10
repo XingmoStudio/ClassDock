@@ -18,24 +18,44 @@
                     BorderBrush="{ThemeResource AppCardBorderBrush}"
                     BorderThickness="0,0,0,1"
                     Padding="8,6,8,6">
-                    <Button
-                        x:Name="SettingsButton"
-                        Width="32"
-                        Height="32"
-                        Padding="0"
-                        HorizontalAlignment="Right"
-                        HorizontalContentAlignment="Center"
-                        VerticalContentAlignment="Center"
-                        CornerRadius="4"
-                        BorderThickness="0"
-                        Background="Transparent"
-                        Click="OnSettingsClick">
-                        <ic:SymbolIcon IconVariant="Regular" Symbol="Settings" FontSize="16" />
-                    </Button>
+                    <Grid>
+                        <!-- 截图菜单的返回按钮：仅在截图菜单页显示 -->
+                        <Button
+                            x:Name="BackButton"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            HorizontalAlignment="Left"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            CornerRadius="4"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            Visibility="Collapsed"
+                            Click="OnScreenshotBackClick">
+                            <ic:SymbolIcon IconVariant="Regular" Symbol="ArrowLeft" FontSize="16" />
+                        </Button>
+                        <Button
+                            x:Name="SettingsButton"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            HorizontalAlignment="Right"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            CornerRadius="4"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            Click="OnSettingsClick">
+                            <ic:SymbolIcon IconVariant="Regular" Symbol="Settings" FontSize="16" />
+                        </Button>
+                    </Grid>
                 </Border>
+                <!-- 主菜单 / 截图菜单两个页面，切换显隐 -->
+                <Grid Grid.Row="1">
                 <!-- 工具列表：图标+文字横向排列，多个工具垂直向下堆叠，超出可滚动 -->
                 <ScrollViewer
-                    Grid.Row="1"
+                    x:Name="MainMenuScroll"
                     Padding="6,6,6,8"
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
@@ -57,7 +77,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <ic:SymbolIcon IconVariant="Regular" x:Name="AnnotationIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Symbol="Whiteboard" FontSize="18" />
+                                <ic:SymbolIcon IconVariant="Regular" x:Name="AnnotationIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Symbol="Signature" FontSize="18" />
                                 <TextBlock
                                     Grid.Column="1"
                                     VerticalAlignment="Center"
@@ -67,7 +87,7 @@
                             </Grid>
                         </Button>
 
-                        <!-- 屏幕截图入口（点击行为待接入） -->
+                        <!-- 屏幕截图入口：打开截图菜单页 -->
                         <Button
                             x:Name="ScreenshotButton"
                             Height="44"
@@ -77,7 +97,8 @@
                             Background="Transparent"
                             BorderThickness="0"
                             CornerRadius="6"
-                            Padding="12,0">
+                            Padding="12,0"
+                            Click="OnScreenshotClick">
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -94,6 +115,63 @@
                         </Button>
                     </StackPanel>
                 </ScrollViewer>
+
+                <!-- 截图菜单页：三个截图方式，使用 WinUI 3 默认按钮样式 -->
+                <ScrollViewer
+                    x:Name="ScreenshotMenuScroll"
+                    Padding="6,6,6,8"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto"
+                    Visibility="Collapsed">
+                    <StackPanel Spacing="8">
+                        <Button
+                            MinHeight="48"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            VerticalContentAlignment="Center"
+                            Padding="16,0">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ic:SymbolIcon IconVariant="Regular" x:Name="CaptureFullIcon" Symbol="SurfaceHub" FontSize="18" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    FontSize="14"
+                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Text="整个屏幕" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            MinHeight="48"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            VerticalContentAlignment="Center"
+                            Padding="16,0">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ic:SymbolIcon IconVariant="Regular" x:Name="CaptureRectIcon" Symbol="SlideAdd" FontSize="18" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    FontSize="14"
+                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Text="矩形截取" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            MinHeight="48"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            VerticalContentAlignment="Center"
+                            Padding="16,0">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ic:SymbolIcon IconVariant="Regular" x:Name="CaptureFreeIcon" Symbol="Diversity" FontSize="18" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    FontSize="14"
+                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Text="自由截取" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+                </Grid>
             </Grid>
         </Border>
     </Grid>

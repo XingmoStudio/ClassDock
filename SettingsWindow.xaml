@@ -125,29 +125,6 @@
                                     Text="设置" />
                             </Grid>
 
-                            <!-- 关于 ClassDock（唯一有内容的页面之一） -->
-                            <Button
-                                x:Name="NavAbout"
-                                Style="{StaticResource NavItemStyle}"
-                                Tag="about"
-                                Click="OnNavClick">
-                                <Grid ColumnDefinitions="3,Auto,*">
-                                    <Border
-                                        x:Name="AboutAccent"
-                                        Width="3"
-                                        Margin="0,5,0,5"
-                                        Background="Transparent"
-                                        CornerRadius="1.5" />
-                                    <ic:SymbolIcon IconVariant="Regular" x:Name="AboutIcon" Grid.Column="1" Symbol="Info" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
-                                    <TextBlock
-                                        x:Name="AboutText"
-                                        Grid.Column="2"
-                                        Margin="12,0,0,0"
-                                        VerticalAlignment="Center"
-                                        Text="关于 ClassDock" />
-                                </Grid>
-                            </Button>
-
                             <!-- 主页 -->
                             <Button
                                 x:Name="NavHome"
@@ -223,25 +200,6 @@
                                     </Grid>
                                 </Button>
                                 <Button
-                                    x:Name="NavAppearance"
-                                    Style="{StaticResource NavSubItemStyle}"
-                                    Tag="appearance"
-                                    Click="OnNavClick">
-                                    <Grid ColumnDefinitions="3,Auto,*">
-                                        <Border
-                                            Width="3"
-                                            Margin="0,5,0,5"
-                                            Background="Transparent"
-                                            CornerRadius="1.5" />
-                                        <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" Symbol="Shirt" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
-                                        <TextBlock
-                                            Grid.Column="2"
-                                            Margin="12,0,0,0"
-                                            VerticalAlignment="Center"
-                                            Text="外观" />
-                                    </Grid>
-                                </Button>
-                                <Button
                                     x:Name="NavStorage"
                                     Style="{StaticResource NavSubItemStyle}"
                                     Tag="blank"
@@ -257,7 +215,7 @@
                                             Grid.Column="2"
                                             Margin="12,0,0,0"
                                             VerticalAlignment="Center"
-                                            Text="配置与存储" />
+                                            Text="存储" />
                                     </Grid>
                                 </Button>
                                 <Button Style="{StaticResource NavSubItemStyle}" Tag="blank" Click="OnNavClick">
@@ -282,6 +240,21 @@
                                             Margin="0,5,0,5"
                                             Background="Transparent"
                                             CornerRadius="1.5" />
+                                        <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" Symbol="MusicNote2" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Margin="12,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Text="音乐库" />
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource NavSubItemStyle}" Tag="blank" Click="OnNavClick">
+                                    <Grid ColumnDefinitions="3,Auto,*">
+                                        <Border
+                                            Width="3"
+                                            Margin="0,5,0,5"
+                                            Background="Transparent"
+                                            CornerRadius="1.5" />
                                         <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" Symbol="Keyboard" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
                                         <TextBlock
                                             Grid.Column="2"
@@ -292,7 +265,95 @@
                                 </Button>
                             </StackPanel>
 
-                            <!-- 小工具（分组，可折叠） -->
+                            <!-- 主界面（分组，可折叠） -->
+                            <Grid>
+                            <Button
+                                x:Name="NavMainUi"
+                                Style="{StaticResource NavItemStyle}"
+                                Click="OnMainUiGroupClick">
+                                <Grid ColumnDefinitions="3,Auto,*">
+                                    <Border
+                                        x:Name="MainUiAccent"
+                                        Width="3"
+                                        Margin="0,5,0,5"
+                                        Background="Transparent"
+                                        CornerRadius="1.5" />
+                                    <ic:SymbolIcon IconVariant="Regular" x:Name="MainUiIcon" Grid.Column="1" Symbol="Table" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                    <TextBlock
+                                        x:Name="MainUiText"
+                                        Grid.Column="2"
+                                        Margin="12,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Text="主界面" />
+                                </Grid>
+                            </Button>
+                                    <Button
+                                        x:Name="MainUiChevron"
+                                        HorizontalAlignment="Right"
+                                        Style="{StaticResource NavChevronStyle}"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,4,0"
+                                        Click="OnMainUiChevronClick">
+                                        <ic:SymbolIcon IconVariant="Regular" x:Name="MainUiChevronIcon" Symbol="ChevronDown" FontSize="10" Foreground="{ThemeResource AppTertiaryTextBrush}" />
+                                    </Button>
+                            </Grid>
+
+                            <StackPanel
+                                x:Name="MainUiChildren"
+                                Margin="26,0,0,0"
+                                Spacing="2">
+                                <Button Style="{StaticResource NavSubItemStyle}" Tag="blank" Click="OnNavClick">
+                                    <Grid ColumnDefinitions="3,Auto,*">
+                                        <Border
+                                            Width="3"
+                                            Margin="0,5,0,5"
+                                            Background="Transparent"
+                                            CornerRadius="1.5" />
+                                        <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" Symbol="AlignEndHorizontal" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Margin="12,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Text="侧边栏" />
+                                    </Grid>
+                                </Button>
+                                <Button
+                                    x:Name="NavAppearance"
+                                    Style="{StaticResource NavSubItemStyle}"
+                                    Tag="appearance"
+                                    Click="OnNavClick">
+                                    <Grid ColumnDefinitions="3,Auto,*">
+                                        <Border
+                                            Width="3"
+                                            Margin="0,5,0,5"
+                                            Background="Transparent"
+                                            CornerRadius="1.5" />
+                                        <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" Symbol="Color" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Margin="12,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Text="外观" />
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource NavSubItemStyle}" Tag="blank" Click="OnNavClick">
+                                    <Grid ColumnDefinitions="3,Auto,*">
+                                        <Border
+                                            Width="3"
+                                            Margin="0,5,0,5"
+                                            Background="Transparent"
+                                            CornerRadius="1.5" />
+                                        <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" Symbol="WindowHeaderHorizontal" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Margin="12,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Text="窗口" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- 组件（分组，可折叠） -->
                             <Grid>
                             <Button
                                 x:Name="NavTools"
@@ -305,13 +366,13 @@
                                         Margin="0,5,0,5"
                                         Background="Transparent"
                                         CornerRadius="1.5" />
-                                    <ic:SymbolIcon IconVariant="Regular" x:Name="ToolsIcon" Grid.Column="1" Symbol="Toolbox" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                    <ic:SymbolIcon IconVariant="Regular" x:Name="ToolsIcon" Grid.Column="1" Symbol="Apps" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
                                     <TextBlock
                                         x:Name="ToolsText"
                                         Grid.Column="2"
                                         Margin="12,0,0,0"
                                         VerticalAlignment="Center"
-                                        Text="小工具" />
+                                        Text="组件" />
                                 </Grid>
                             </Button>
                                     <Button
@@ -340,12 +401,27 @@
                                             Margin="0,5,0,5"
                                             Background="Transparent"
                                             CornerRadius="1.5" />
-                                        <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" Symbol="Whiteboard" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                        <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" Symbol="Signature" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
                                         <TextBlock
                                             Grid.Column="2"
                                             Margin="12,0,0,0"
                                             VerticalAlignment="Center"
                                             Text="批注" />
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource NavSubItemStyle}" Tag="blank" Click="OnNavClick">
+                                    <Grid ColumnDefinitions="3,Auto,*">
+                                        <Border
+                                            Width="3"
+                                            Margin="0,5,0,5"
+                                            Background="Transparent"
+                                            CornerRadius="1.5" />
+                                        <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" Symbol="Whiteboard" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Margin="12,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Text="轻白板" />
                                     </Grid>
                                 </Button>
                                 <Button
@@ -364,7 +440,7 @@
                                             Grid.Column="2"
                                             Margin="12,0,0,0"
                                             VerticalAlignment="Center"
-                                            Text="计时器/倒计时" />
+                                            Text="计时器" />
                                     </Grid>
                                 </Button>
                                 <Button
@@ -466,6 +542,51 @@
                                     </Grid>
                                 </Button>
                             </StackPanel>
+
+                            <!-- 行动（空页面） -->
+                            <Button
+                                x:Name="NavActions"
+                                Style="{StaticResource NavItemStyle}"
+                                Tag="actions"
+                                Click="OnNavClick">
+                                <Grid ColumnDefinitions="3,Auto,*">
+                                    <Border
+                                        Width="3"
+                                        Margin="0,5,0,5"
+                                        Background="Transparent"
+                                        CornerRadius="1.5" />
+                                    <ic:SymbolIcon IconVariant="Regular" x:Name="ActionsIcon" Grid.Column="1" Symbol="SparkleAction" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                    <TextBlock
+                                        x:Name="ActionsText"
+                                        Grid.Column="2"
+                                        Margin="12,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Text="行动" />
+                                </Grid>
+                            </Button>
+
+                            <!-- 关于 ClassDock -->
+                            <Button
+                                x:Name="NavAbout"
+                                Style="{StaticResource NavItemStyle}"
+                                Tag="about"
+                                Click="OnNavClick">
+                                <Grid ColumnDefinitions="3,Auto,*">
+                                    <Border
+                                        x:Name="AboutAccent"
+                                        Width="3"
+                                        Margin="0,5,0,5"
+                                        Background="Transparent"
+                                        CornerRadius="1.5" />
+                                    <ic:SymbolIcon IconVariant="Regular" x:Name="AboutIcon" Grid.Column="1" Symbol="Info" FontSize="18" Margin="7,0,0,0" Foreground="{ThemeResource AppTextBrush}" />
+                                    <TextBlock
+                                        x:Name="AboutText"
+                                        Grid.Column="2"
+                                        Margin="12,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Text="关于 ClassDock" />
+                                </Grid>
+                            </Button>
 
                             <!-- 调试（默认隐藏，版本号连点 7 次解锁） -->
                             <Button
@@ -1039,12 +1160,30 @@
                             </StackPanel>
                         </Border>
 
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 主界面 · 侧边栏 -->
+                <ScrollViewer x:Name="SidebarPage" Visibility="Collapsed">
+                    <StackPanel Padding="28,12,28,28" Spacing="16">
+
+                        <TextBlock
+                            FontSize="22"
+                            FontWeight="SemiBold"
+                            Text="侧边栏" />
+
+                        <TextBlock
+                            FontSize="13"
+                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                            TextWrapping="Wrap"
+                            Text="调整主界面侧边栏的拖动与位置行为。" />
+
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
                                 <TextBlock
                                     FontSize="13"
                                     FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="侧边栏" />
+                                    Foreground="{ThemeResource AppTertiaryTextBrush}" Text="行为" />
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnDefinitions="*,Auto">
@@ -1167,7 +1306,7 @@
                         <TextBlock
                             FontSize="22"
                             FontWeight="SemiBold"
-                            Text="配置与存储" />
+                            Text="存储" />
 
                         <TextBlock
                             FontSize="13"
@@ -1689,7 +1828,7 @@
                                     Click="OnHomeFeatureCardClick">
                                     <Grid RowDefinitions="104,Auto">
                                         <Border Background="{ThemeResource HomeCardWarmBackgroundBrush}" CornerRadius="7,7,0,0">
-                                            <ic:SymbolIcon IconVariant="Regular" Symbol="Shirt" FontSize="30" Foreground="{ThemeResource HomeCardWarmIconBrush}" />
+                                            <ic:SymbolIcon IconVariant="Regular" Symbol="Color" FontSize="30" Foreground="{ThemeResource HomeCardWarmIconBrush}" />
                                         </Border>
                                         <Grid
                                             Grid.Row="1"
@@ -1728,7 +1867,7 @@
                                                 <TextBlock
                                                     FontSize="14"
                                                     FontWeight="SemiBold"
-                                                    Text="配置与存储" />
+                                                    Text="存储" />
                                                 <TextBlock
                                                     FontSize="12"
                                                     Foreground="{ThemeResource AppSecondaryTextBrush}"
@@ -1747,7 +1886,7 @@
                                     Click="OnHomeFeatureCardClick">
                                     <Grid RowDefinitions="104,Auto">
                                         <Border Background="{ThemeResource HomeCardNeutralBackgroundBrush}" CornerRadius="7,7,0,0">
-                                            <ic:SymbolIcon IconVariant="Regular" Symbol="Whiteboard" FontSize="30" Foreground="{ThemeResource HomeCardNeutralIconBrush}" />
+                                            <ic:SymbolIcon IconVariant="Regular" Symbol="Signature" FontSize="30" Foreground="{ThemeResource HomeCardNeutralIconBrush}" />
                                         </Border>
                                         <Grid
                                             Grid.Row="1"

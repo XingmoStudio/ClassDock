@@ -65,6 +65,7 @@ public sealed partial class SettingsWindow : Window
     private bool _collapsed;
     private bool _sidebarBusy;          // 动画进行中，阻止重复触发收起/展开
     private bool _generalExpanded = true;
+    private bool _mainUiExpanded = true;
     private bool _toolsExpanded = true;
     private bool _integrationsExpanded = true;
 
@@ -133,7 +134,9 @@ public sealed partial class SettingsWindow : Window
         }
 
         // 二级条目在 XAML 中按顺序排列，这里统一补齐 Tag（与导航顺序一一对应）
-        AssignNavTags(GeneralChildren, "basic", "appearance", "storage", "security", "shortcuts");
+        AssignNavTags(GeneralChildren, "basic", "storage", "security", "music", "shortcuts");
+        AssignNavTags(MainUiChildren, "sidebar", "appearance", "window");
+        AssignNavTags(ToolsChildren, "annotation", "lightboard", "timer", "quicklaunch");
 
         // 调试页默认隐藏，解锁且启用后才出现在侧边栏
         NavDebug.Visibility = (AppSettings.DebugUnlocked && AppSettings.DebugEnabled)
@@ -402,13 +405,15 @@ public sealed partial class SettingsWindow : Window
     {
         AboutPage.Visibility = tag == "about" ? Visibility.Visible : Visibility.Collapsed;
         AppearancePage.Visibility = tag == "appearance" ? Visibility.Visible : Visibility.Collapsed;
+        SidebarPage.Visibility = tag == "sidebar" ? Visibility.Visible : Visibility.Collapsed;
         BasicPage.Visibility = tag == "basic" ? Visibility.Visible : Visibility.Collapsed;
         StoragePage.Visibility = tag == "storage" ? Visibility.Visible : Visibility.Collapsed;
         ShortcutsPage.Visibility = tag == "shortcuts" ? Visibility.Visible : Visibility.Collapsed;
         AnnotationPage.Visibility = tag == "annotation" ? Visibility.Visible : Visibility.Collapsed;
         DebugPage.Visibility = tag == "debug" ? Visibility.Visible : Visibility.Collapsed;
         HomePage.Visibility = tag == "home" ? Visibility.Visible : Visibility.Collapsed;
-        PlaceholderPage.Visibility = tag is "security" or "timer" or "quicklaunch" or "secrandom" or "classisland"
+        PlaceholderPage.Visibility = tag is "security" or "music" or "window" or "lightboard"
+            or "timer" or "quicklaunch" or "secrandom" or "classisland" or "actions"
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -439,6 +444,9 @@ public sealed partial class SettingsWindow : Window
     private void OnGeneralGroupClick(object sender, RoutedEventArgs e)
         => NavigateGroup(NavGeneral, GeneralAccent, GeneralChildren, () => _generalExpanded = true);
 
+    private void OnMainUiGroupClick(object sender, RoutedEventArgs e)
+        => NavigateGroup(NavMainUi, MainUiAccent, MainUiChildren, () => _mainUiExpanded = true);
+
     private void OnToolsGroupClick(object sender, RoutedEventArgs e)
         => NavigateGroup(NavTools, ToolsAccent, ToolsChildren, () => _toolsExpanded = true);
 
@@ -466,6 +474,13 @@ public sealed partial class SettingsWindow : Window
         ApplyGroupState();
     }
 
+    private void OnMainUiChevronClick(object sender, RoutedEventArgs e)
+    {
+        if (_collapsed || _sidebarBusy) return;
+        _mainUiExpanded = !_mainUiExpanded;
+        ApplyGroupState();
+    }
+
     private void OnToolsChevronClick(object sender, RoutedEventArgs e)
     {
         if (_collapsed || _sidebarBusy) return;
@@ -484,9 +499,11 @@ public sealed partial class SettingsWindow : Window
     private void ApplyGroupState()
     {
         GeneralChildren.Visibility = !_collapsed && _generalExpanded ? Visibility.Visible : Visibility.Collapsed;
+        MainUiChildren.Visibility = !_collapsed && _mainUiExpanded ? Visibility.Visible : Visibility.Collapsed;
         ToolsChildren.Visibility = !_collapsed && _toolsExpanded ? Visibility.Visible : Visibility.Collapsed;
         IntegrationsChildren.Visibility = !_collapsed && _integrationsExpanded ? Visibility.Visible : Visibility.Collapsed;
         GeneralChevronIcon.Symbol = _generalExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
+        MainUiChevronIcon.Symbol = _mainUiExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
         ToolsChevronIcon.Symbol = _toolsExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
         IntegrationsChevronIcon.Symbol = _integrationsExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
     }
@@ -515,6 +532,7 @@ public sealed partial class SettingsWindow : Window
         {
             // 先收起子菜单并淡出文字，再收缩宽度
             GeneralChildren.Visibility = Visibility.Collapsed;
+            MainUiChildren.Visibility = Visibility.Collapsed;
             ToolsChildren.Visibility = Visibility.Collapsed;
             IntegrationsChildren.Visibility = Visibility.Collapsed;
             await FadeSidebarTextAsync(0, 90);
@@ -545,16 +563,20 @@ public sealed partial class SettingsWindow : Window
         AboutIcon.Margin = iconMargin;
         HomeIcon.Margin = iconMargin;
         GeneralIcon.Margin = iconMargin;
+        MainUiIcon.Margin = iconMargin;
         ToolsIcon.Margin = iconMargin;
         IntegrationsIcon.Margin = iconMargin;
+        ActionsIcon.Margin = iconMargin;
         DebugIcon.Margin = iconMargin;
 
         var padding = collapsed ? NavPaddingCollapsed : NavPadding;
         NavAbout.Padding = padding;
         NavHome.Padding = padding;
         NavGeneral.Padding = padding;
+        NavMainUi.Padding = padding;
         NavTools.Padding = padding;
         NavIntegrations.Padding = padding;
+        NavActions.Padding = padding;
         NavDebug.Padding = padding;
         ExitButton.Padding = padding;
         ExitIcon.Margin = collapsed ? new Thickness(11, 0, 0, 0) : new Thickness(0);
@@ -566,11 +588,14 @@ public sealed partial class SettingsWindow : Window
         AboutText.Visibility = visibility;
         HomeText.Visibility = visibility;
         GeneralText.Visibility = visibility;
+        MainUiText.Visibility = visibility;
         ToolsText.Visibility = visibility;
         IntegrationsText.Visibility = visibility;
+        ActionsText.Visibility = visibility;
         DebugText.Visibility = visibility;
         ExitText.Visibility = visibility;
         GeneralChevron.Visibility = visibility;
+        MainUiChevron.Visibility = visibility;
         ToolsChevron.Visibility = visibility;
         IntegrationsChevron.Visibility = visibility;
     }
@@ -581,11 +606,14 @@ public sealed partial class SettingsWindow : Window
         AboutText.Opacity = opacity;
         HomeText.Opacity = opacity;
         GeneralText.Opacity = opacity;
+        MainUiText.Opacity = opacity;
         ToolsText.Opacity = opacity;
         IntegrationsText.Opacity = opacity;
+        ActionsText.Opacity = opacity;
         DebugText.Opacity = opacity;
         ExitText.Opacity = opacity;
         GeneralChevron.Opacity = opacity;
+        MainUiChevron.Opacity = opacity;
         ToolsChevron.Opacity = opacity;
         IntegrationsChevron.Opacity = opacity;
     }
@@ -622,8 +650,8 @@ public sealed partial class SettingsWindow : Window
         var sb = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
         foreach (var element in new UIElement[]
         {
-            SettingsTitle, AboutText, HomeText, GeneralText, ToolsText,
-            IntegrationsText, DebugText, ExitText, GeneralChevron, ToolsChevron, IntegrationsChevron
+            SettingsTitle, AboutText, HomeText, GeneralText, MainUiText, ToolsText,
+            IntegrationsText, ActionsText, DebugText, ExitText, GeneralChevron, MainUiChevron, ToolsChevron, IntegrationsChevron
         })
         {
             var anim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
@@ -1594,11 +1622,11 @@ public sealed partial class SettingsWindow : Window
         switch (button.Tag as string)
         {
             case "appearance":
-                _generalExpanded = true;
+                _mainUiExpanded = true;
                 ApplyGroupState();
                 ShowPage("appearance");
-                SelectNav(_collapsed ? NavGeneral : NavAppearance,
-                    _collapsed ? GeneralAccent : FindAccentBorder(NavAppearance));
+                SelectNav(_collapsed ? NavMainUi : NavAppearance,
+                    _collapsed ? MainUiAccent : FindAccentBorder(NavAppearance));
                 break;
 
             case "storage":

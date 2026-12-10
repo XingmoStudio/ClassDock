@@ -29,7 +29,7 @@
                 <Grid
                     x:Name="Bd"
                     Background="{TemplateBinding Background}"
-                    CornerRadius="8">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <ContentPresenter
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center" />
@@ -91,7 +91,7 @@
                 <Grid
                     x:Name="Bd"
                     Background="{TemplateBinding Background}"
-                    CornerRadius="8">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <ContentPresenter
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center" />
@@ -127,7 +127,7 @@
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Foreground" Value="{ThemeResource AppTextBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
                 <Setter Property="Template" Value="{StaticResource ToolToggleTemplate}" />
             </Style>
 
@@ -137,7 +137,7 @@
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Foreground" Value="{ThemeResource AppTextBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
                 <Setter Property="Template" Value="{StaticResource ToolButtonTemplate}" />
             </Style>
 
@@ -147,7 +147,7 @@
                 <Setter Property="Padding" Value="14,0" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Foreground" Value="{ThemeResource AppTextBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
                 <Setter Property="FontSize" Value="12" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="Template" Value="{StaticResource ToolToggleTemplate}" />
@@ -168,10 +168,10 @@
             Margin="0,0,80,0"
             HorizontalAlignment="Right"
             VerticalAlignment="Center"
-            Background="{ThemeResource AppCardBackgroundBrush}"
-            BorderBrush="{ThemeResource AppCardBorderBrush}"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
-            CornerRadius="12"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
             Padding="16"
             Visibility="Collapsed"
             PointerPressed="OnCardPressed">
@@ -193,7 +193,7 @@
                             Width="300"
                             Height="96"
                             Data="M10,68 C40,20 100,14 150,46 C190,72 240,78 290,34"
-                            Stroke="{ThemeResource AppTextBrush}"
+                            Stroke="{ThemeResource TextFillColorPrimaryBrush}"
                             StrokeEndLineCap="Round"
                             StrokeStartLineCap="Round"
                             StrokeLineJoin="Round"
@@ -223,7 +223,7 @@
                             x:Name="ThicknessLabel"
                             VerticalAlignment="Center"
                             FontSize="13"
-                            Foreground="{ThemeResource AppTextBrush}"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                             Text="粗细 3" />
                         <StackPanel
                             Grid.Column="1"
@@ -236,28 +236,28 @@
                                 Background="Transparent"
                                 PointerPressed="OnThicknessPresetPressed"
                                 Tag="2">
-                                <Ellipse Width="4" Height="4" Fill="#FF8A8A8A" />
+                                <Ellipse Width="4" Height="4" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Border>
                             <Border
                                 Width="26" Height="26"
                                 Background="Transparent"
                                 PointerPressed="OnThicknessPresetPressed"
                                 Tag="5">
-                                <Ellipse Width="7" Height="7" Fill="#FF8A8A8A" />
+                                <Ellipse Width="7" Height="7" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Border>
                             <Border
                                 Width="26" Height="26"
                                 Background="Transparent"
                                 PointerPressed="OnThicknessPresetPressed"
                                 Tag="9">
-                                <Ellipse Width="10" Height="10" Fill="#FF8A8A8A" />
+                                <Ellipse Width="10" Height="10" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Border>
                             <Border
                                 Width="26" Height="26"
                                 Background="Transparent"
                                 PointerPressed="OnThicknessPresetPressed"
                                 Tag="14">
-                                <Ellipse Width="13" Height="13" Fill="#FF8A8A8A" />
+                                <Ellipse Width="13" Height="13" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Border>
                         </StackPanel>
                         <Button
@@ -270,7 +270,7 @@
                             BorderThickness="0"
                             Click="OnPinSliderClick"
                             ToolTipService.ToolTip="固定显示粗细滑块">
-                            <ic:SymbolIcon IconVariant="Regular" Symbol="ChevronUp" FontSize="12" Foreground="#FF8A8A8A" />
+                            <ic:SymbolIcon IconVariant="Regular" Symbol="ChevronUp" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Button>
                     </Grid>
 
@@ -289,18 +289,18 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Border Grid.Row="0" Grid.Column="0" Width="34" Height="34" Background="#FFFFFFFF" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FFFFFFFF" />
-                        <Border Grid.Row="0" Grid.Column="1" Width="34" Height="34" Background="#FFFF8C00" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FFFF8C00" />
-                        <Border Grid.Row="0" Grid.Column="2" Width="34" Height="34" Background="#FFFFC300" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FFFFC300" />
-                        <Border Grid.Row="0" Grid.Column="3" Width="34" Height="34" Background="#FF6BB5D8" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FF6BB5D8" />
-                        <Border Grid.Row="0" Grid.Column="4" Width="34" Height="34" Background="#FF5FD35F" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FF5FD35F" />
-                        <Border Grid.Row="0" Grid.Column="5" Width="34" Height="34" Background="#FFFF4FA3" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FFFF4FA3" />
+                        <Border Grid.Row="0" Grid.Column="0" Width="34" Height="34" Background="#FFFFFFFF" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFFFFFFF" />
+                        <Border Grid.Row="0" Grid.Column="1" Width="34" Height="34" Background="#FFFF8C00" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFFF8C00" />
+                        <Border Grid.Row="0" Grid.Column="2" Width="34" Height="34" Background="#FFFFC300" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFFFC300" />
+                        <Border Grid.Row="0" Grid.Column="3" Width="34" Height="34" Background="#FF6BB5D8" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF6BB5D8" />
+                        <Border Grid.Row="0" Grid.Column="4" Width="34" Height="34" Background="#FF5FD35F" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF5FD35F" />
+                        <Border Grid.Row="0" Grid.Column="5" Width="34" Height="34" Background="#FFFF4FA3" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFFF4FA3" />
 
-                        <Border Grid.Row="1" Grid.Column="0" Width="34" Height="34" Background="#FF1A1A1A" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FF1A1A1A" />
-                        <Border Grid.Row="1" Grid.Column="1" Width="34" Height="34" Background="#FF4B3FD9" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FF4B3FD9" />
-                        <Border Grid.Row="1" Grid.Column="2" Width="34" Height="34" Background="#FFE81123" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FFE81123" />
-                        <Border Grid.Row="1" Grid.Column="3" Width="34" Height="34" Background="#FF2F7DD1" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FF2F7DD1" />
-                        <Border Grid.Row="1" Grid.Column="4" Width="34" Height="34" Background="#FF1F6B33" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="8" PointerPressed="OnSwatchPressed" Tag="#FF1F6B33" />
+                        <Border Grid.Row="1" Grid.Column="0" Width="34" Height="34" Background="#FF1A1A1A" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF1A1A1A" />
+                        <Border Grid.Row="1" Grid.Column="1" Width="34" Height="34" Background="#FF4B3FD9" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF4B3FD9" />
+                        <Border Grid.Row="1" Grid.Column="2" Width="34" Height="34" Background="#FFE81123" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFE81123" />
+                        <Border Grid.Row="1" Grid.Column="3" Width="34" Height="34" Background="#FF2F7DD1" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF2F7DD1" />
+                        <Border Grid.Row="1" Grid.Column="4" Width="34" Height="34" Background="#FF1F6B33" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF1F6B33" />
 
                         <!-- 调色盘入口 -->
                         <Border
@@ -335,23 +335,26 @@
                     </Grid>
                 </StackPanel>
 
-                <!-- 右半：笔类型列表（图标 + 文字；激光笔暂未开放） -->
+                <!-- 右半：笔类型列表（图标 + 文字） -->
                 <Border
                     Grid.Column="1"
                     Padding="6"
-                    BorderBrush="{ThemeResource AppCardBorderBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
-                    CornerRadius="8">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <StackPanel Spacing="4">
                         <ToggleButton
                             x:Name="LaserButton"
-                            Foreground="#FFB3B3B3"
-                            IsEnabled="False"
                             Style="{StaticResource PenKindStyle}"
-                            ToolTipService.ToolTip="暂未开放">
+                            ToolTipService.ToolTip="抬笔后自动淡出"
+                            Click="OnPenKindClick">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ic:SymbolIcon IconVariant="Regular" Symbol="LaserTool" FontSize="17" Foreground="#FFB3B3B3" />
-                                <TextBlock VerticalAlignment="Center" FontSize="13" Text="激光笔" />
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="LaserTool" FontSize="17" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    FontSize="13"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                    Text="激光笔" />
                             </StackPanel>
                         </ToggleButton>
                         <ToggleButton
@@ -360,11 +363,11 @@
                             ToolTipService.ToolTip="半透明宽笔触"
                             Click="OnPenKindClick">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ic:SymbolIcon IconVariant="Regular" Symbol="Highlight" FontSize="17" Foreground="{ThemeResource AppTextBrush}" />
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="Highlight" FontSize="17" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                 <TextBlock
                                     VerticalAlignment="Center"
                                     FontSize="13"
-                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     Text="荧光笔" />
                             </StackPanel>
                         </ToggleButton>
@@ -375,11 +378,11 @@
                             ToolTipService.ToolTip="粗细均匀、无笔锋"
                             Click="OnPenKindClick">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ic:SymbolIcon IconVariant="Regular" Symbol="Pen" FontSize="17" Foreground="{ThemeResource AppTextBrush}" />
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="Pen" FontSize="17" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                 <TextBlock
                                     VerticalAlignment="Center"
                                     FontSize="13"
-                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     Text="硬笔" />
                             </StackPanel>
                         </ToggleButton>
@@ -389,11 +392,11 @@
                             ToolTipService.ToolTip="带笔锋，快速提笔出尖"
                             Click="OnPenKindClick">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ic:SymbolIcon IconVariant="Regular" Symbol="CalligraphyPen" FontSize="17" Foreground="{ThemeResource AppTextBrush}" />
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="CalligraphyPen" FontSize="17" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                 <TextBlock
                                     VerticalAlignment="Center"
                                     FontSize="13"
-                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     Text="软笔" />
                             </StackPanel>
                         </ToggleButton>
@@ -409,10 +412,10 @@
             Margin="0,0,80,0"
             HorizontalAlignment="Right"
             VerticalAlignment="Center"
-            Background="{ThemeResource AppCardBackgroundBrush}"
-            BorderBrush="{ThemeResource AppCardBorderBrush}"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
-            CornerRadius="12"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
             Padding="16"
             Visibility="Collapsed"
             PointerPressed="OnCardPressed">
@@ -426,11 +429,11 @@
                     ToolTipService.ToolTip="清空所有笔迹"
                     Click="OnEraserClearClick">
                     <StackPanel Spacing="6">
-                        <ic:SymbolIcon IconVariant="Regular" Symbol="Delete" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                        <ic:SymbolIcon IconVariant="Regular" Symbol="Delete" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                         <TextBlock
                             HorizontalAlignment="Center"
                             FontSize="12"
-                            Foreground="{ThemeResource AppTextBrush}"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                             Text="清空" />
                     </StackPanel>
                 </Button>
@@ -439,7 +442,7 @@
                 <Border
                     Width="1"
                     Margin="0,4"
-                    Background="{ThemeResource AppCardBorderBrush}" />
+                    Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
                 <!-- 三档大小 -->
                 <StackPanel VerticalAlignment="Center" Spacing="8">
@@ -447,7 +450,7 @@
                         x:Name="EraserSizeLabel"
                         VerticalAlignment="Center"
                         FontSize="12"
-                        Foreground="{ThemeResource AppTextBrush}"
+                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                         Text="大小 中" />
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <Border
@@ -455,21 +458,21 @@
                             Background="Transparent"
                             PointerPressed="OnEraserSizePresetPressed"
                             Tag="6">
-                            <Ellipse Width="8" Height="8" Fill="#FF8A8A8A" />
+                            <Ellipse Width="8" Height="8" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Border>
                         <Border
                             Width="28" Height="28"
                             Background="Transparent"
                             PointerPressed="OnEraserSizePresetPressed"
                             Tag="12">
-                            <Ellipse Width="14" Height="14" Fill="#FF8A8A8A" />
+                            <Ellipse Width="14" Height="14" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Border>
                         <Border
                             Width="28" Height="28"
                             Background="Transparent"
                             PointerPressed="OnEraserSizePresetPressed"
                             Tag="20">
-                            <Ellipse Width="20" Height="20" Fill="#FF8A8A8A" />
+                            <Ellipse Width="20" Height="20" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Border>
                     </StackPanel>
                 </StackPanel>
@@ -483,69 +486,69 @@
             Margin="0,0,80,0"
             HorizontalAlignment="Right"
             VerticalAlignment="Center"
-            Background="{ThemeResource AppCardBackgroundBrush}"
-            BorderBrush="{ThemeResource AppCardBorderBrush}"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
-            CornerRadius="12"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
             Padding="14"
             Visibility="Collapsed"
             PointerPressed="OnCardPressed">
             <StackPanel Spacing="8">
                 <!-- 第一行：矩形 / 三角形 / 直线 / 箭头 / 圆形 -->
                 <StackPanel x:Name="ShapeRow1" Orientation="Horizontal" Spacing="4">
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="Rectangle" ToolTipService.ToolTip="矩形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeThickness="1.5" Stretch="None" Data="M4.5 5.5h11v9h-11z" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Rectangle" ToolTipService.ToolTip="矩形">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M4.5 5.5h11v9h-11z" />
                     </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="Triangle" ToolTipService.ToolTip="三角形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeThickness="1.5" Stretch="None" Data="M10 4.5 L16 15.5 H4 Z" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Triangle" ToolTipService.ToolTip="三角形">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M10 4.5 L16 15.5 H4 Z" />
                     </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="Line" ToolTipService.ToolTip="直线">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H16.5" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Line" ToolTipService.ToolTip="直线">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H16.5" />
                     </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="Arrow" ToolTipService.ToolTip="箭头">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H15 M10.5 5.5 L15.5 10 L10.5 14.5" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Arrow" ToolTipService.ToolTip="箭头">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H15 M10.5 5.5 L15.5 10 L10.5 14.5" />
                     </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="Circle" ToolTipService.ToolTip="圆形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeThickness="1.5" Stretch="None" Data="M4.5 10 a5.5 5.5 0 1 0 11 0 a5.5 5.5 0 1 0 -11 0 z" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Circle" ToolTipService.ToolTip="圆形">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M4.5 10 a5.5 5.5 0 1 0 11 0 a5.5 5.5 0 1 0 -11 0 z" />
                     </Border>
                 </StackPanel>
                 <!-- 第二行：圆角矩形 / 直角三角形 / 虚线箭头 / 椭圆 / 虚线 -->
                 <StackPanel x:Name="ShapeRow2" Orientation="Horizontal" Spacing="4">
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="RoundedRectangle" ToolTipService.ToolTip="圆角矩形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeThickness="1.5" Stretch="None" Data="M6.5 4.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="RoundedRectangle" ToolTipService.ToolTip="圆角矩形">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M6.5 4.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" />
                     </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="RightTriangle" ToolTipService.ToolTip="直角三角形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeThickness="1.5" Stretch="None" Data="M5 4.5 V15.5 H16 Z" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="RightTriangle" ToolTipService.ToolTip="直角三角形">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M5 4.5 V15.5 H16 Z" />
                     </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="DashedArrow" ToolTipService.ToolTip="虚线箭头">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeDashArray="2,2" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H15 M10.5 5.5 L15.5 10 L10.5 14.5" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="DashedArrow" ToolTipService.ToolTip="虚线箭头">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeDashArray="2,2" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H15 M10.5 5.5 L15.5 10 L10.5 14.5" />
                     </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="Ellipse" ToolTipService.ToolTip="椭圆">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeThickness="1.5" Stretch="None" Data="M3 10 a7 4.5 0 1 0 14 0 a7 4.5 0 1 0 -14 0 z" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Ellipse" ToolTipService.ToolTip="椭圆">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M3 10 a7 4.5 0 1 0 14 0 a7 4.5 0 1 0 -14 0 z" />
                     </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeOptionPressed" Tag="DashedLine" ToolTipService.ToolTip="虚线">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource AppTextBrush}" StrokeDashArray="2,2" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H16.5" />
+                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="DashedLine" ToolTipService.ToolTip="虚线">
+                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeDashArray="2,2" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H16.5" />
                     </Border>
                 </StackPanel>
                 <!-- 分隔线 + 三档粗细（右对齐斜杠，越粗越高） -->
-                <Border Height="1" Margin="0,2" Background="{ThemeResource AppCardBorderBrush}" />
+                <Border Height="1" Margin="0,2" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
                 <StackPanel x:Name="ShapeThicknessRow" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
-                    <Border Width="30" Height="30" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeThicknessPressed" Tag="2" ToolTipService.ToolTip="细">
-                        <Border Width="16" Height="2.5" Background="#FF8A8A8A" CornerRadius="1.25" RenderTransformOrigin="0.5,0.5">
+                    <Border Width="30" Height="30" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeThicknessPressed" Tag="2" ToolTipService.ToolTip="细">
+                        <Border Width="16" Height="2.5" Background="{ThemeResource TextFillColorSecondaryBrush}" CornerRadius="1.25" RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
                                 <RotateTransform Angle="-45" />
                             </Border.RenderTransform>
                         </Border>
                     </Border>
-                    <Border Width="30" Height="30" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeThicknessPressed" Tag="3.5" ToolTipService.ToolTip="中">
-                        <Border Width="16" Height="4" Background="#FF8A8A8A" CornerRadius="2" RenderTransformOrigin="0.5,0.5">
+                    <Border Width="30" Height="30" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeThicknessPressed" Tag="3.5" ToolTipService.ToolTip="中">
+                        <Border Width="16" Height="4" Background="{ThemeResource TextFillColorSecondaryBrush}" CornerRadius="2" RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
                                 <RotateTransform Angle="-45" />
                             </Border.RenderTransform>
                         </Border>
                     </Border>
-                    <Border Width="30" Height="30" Background="Transparent" CornerRadius="8" PointerPressed="OnShapeThicknessPressed" Tag="5" ToolTipService.ToolTip="粗">
-                        <Border Width="16" Height="5.5" Background="#FF8A8A8A" CornerRadius="2.75" RenderTransformOrigin="0.5,0.5">
+                    <Border Width="30" Height="30" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeThicknessPressed" Tag="5" ToolTipService.ToolTip="粗">
+                        <Border Width="16" Height="5.5" Background="{ThemeResource TextFillColorSecondaryBrush}" CornerRadius="2.75" RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
                                 <RotateTransform Angle="-45" />
                             </Border.RenderTransform>
@@ -561,10 +564,10 @@
             Margin="0,0,80,0"
             HorizontalAlignment="Right"
             VerticalAlignment="Center"
-            Background="{ThemeResource AppCardBackgroundBrush}"
-            BorderBrush="{ThemeResource AppCardBorderBrush}"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
-            CornerRadius="12"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
             Padding="8"
             Visibility="Collapsed"
             PointerPressed="OnCardPressed">
@@ -573,31 +576,31 @@
                 <TextBlock
                     Margin="10,6,0,4"
                     FontSize="12"
-                    Foreground="{ThemeResource AppTertiaryTextBrush}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="尺规" />
                 <!-- 尺具容器：直尺与三种新量具。
                      图标路径里的相对 m 紧跟 z 时，XAML 解析器按“闭合前最后一点”而非子路径起点计算，
                      子路径会整体偏移（三角板挖空失效、圆规针头跑到框底）；这里统一改写为等价的绝对 M。 -->
                 <Border
                     Padding="2"
-                    BorderBrush="{ThemeResource AppCardBorderBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
-                    CornerRadius="8">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <StackPanel Spacing="2">
                         <!-- 屏幕刻度尺：召唤/收回一把直尺 -->
                         <Border
                             x:Name="ScreenRulerOption"
                             Background="Transparent"
-                            CornerRadius="8"
+                            CornerRadius="{ThemeResource ControlCornerRadius}"
                             Padding="10,8"
                             PointerPressed="OnScreenRulerPressed"
                             ToolTipService.ToolTip="在屏幕上召唤一把直尺">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <ic:SymbolIcon IconVariant="Regular" Symbol="Ruler" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="Ruler" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                 <TextBlock
                                     VerticalAlignment="Center"
                                     FontSize="13"
-                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     Text="屏幕刻度尺" />
                             </StackPanel>
                         </Border>
@@ -605,16 +608,16 @@
                         <Border
                             x:Name="Triangle45Option"
                             Background="Transparent"
-                            CornerRadius="8"
+                            CornerRadius="{ThemeResource ControlCornerRadius}"
                             Padding="10,8"
                             PointerPressed="OnTriangle45OptionPressed"
                             ToolTipService.ToolTip="召唤一块 45° 三角板（可同时放多块）">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <ic:SymbolIcon IconVariant="Regular" Symbol="TriangleRight" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="TriangleRight" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                 <TextBlock
                                     VerticalAlignment="Center"
                                     FontSize="13"
-                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     Text="45° 三角板" />
                             </StackPanel>
                         </Border>
@@ -622,16 +625,16 @@
                         <Border
                             x:Name="Triangle3060Option"
                             Background="Transparent"
-                            CornerRadius="8"
+                            CornerRadius="{ThemeResource ControlCornerRadius}"
                             Padding="10,8"
                             PointerPressed="OnTriangle3060OptionPressed"
                             ToolTipService.ToolTip="召唤一块 30°-60° 三角板（可同时放多块）">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <ic:SymbolIcon IconVariant="Regular" Symbol="Triangle" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="Triangle" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                 <TextBlock
                                     VerticalAlignment="Center"
                                     FontSize="13"
-                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     Text="30°-60° 三角板" />
                             </StackPanel>
                         </Border>
@@ -639,16 +642,16 @@
                         <Border
                             x:Name="ProtractorOption"
                             Background="Transparent"
-                            CornerRadius="8"
+                            CornerRadius="{ThemeResource ControlCornerRadius}"
                             Padding="10,8"
                             PointerPressed="OnProtractorOptionPressed"
                             ToolTipService.ToolTip="召唤一把量角器（可同时放多把）">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <ic:SymbolIcon IconVariant="Regular" Symbol="Ruler" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="Ruler" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                 <TextBlock
                                     VerticalAlignment="Center"
                                     FontSize="13"
-                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     Text="量角器" />
                             </StackPanel>
                         </Border>
@@ -657,16 +660,16 @@
                         <Border
                             x:Name="CompassOption"
                             Background="Transparent"
-                            CornerRadius="8"
+                            CornerRadius="{ThemeResource ControlCornerRadius}"
                             Padding="10,8"
                             PointerPressed="OnCompassOptionPressed"
                             ToolTipService.ToolTip="在屏幕上召唤一只圆规">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <ic:SymbolIcon IconVariant="Regular" Symbol="CompassNorthwest" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="CompassNorthwest" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                 <TextBlock
                                     VerticalAlignment="Center"
                                     FontSize="13"
-                                    Foreground="{ThemeResource AppTextBrush}"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     Text="圆规" />
                             </StackPanel>
                         </Border>
@@ -677,21 +680,21 @@
                 <TextBlock
                     Margin="10,10,0,4"
                     FontSize="12"
-                    Foreground="{ThemeResource AppTertiaryTextBrush}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="选项" />
                 <!-- 保存至本地：画布内容连带底图导出为图片 -->
                 <Border
                     Background="Transparent"
-                    CornerRadius="8"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
                     Padding="10,8"
                     PointerPressed="OnSaveToLocalPressed"
                     ToolTipService.ToolTip="将画布内容与底图保存为图片">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <ic:SymbolIcon IconVariant="Regular" Symbol="SaveImage" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                        <ic:SymbolIcon IconVariant="Regular" Symbol="SaveImage" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                         <TextBlock
                             VerticalAlignment="Center"
                             FontSize="13"
-                            Foreground="{ThemeResource AppTextBrush}"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                             Text="保存至本地" />
                     </StackPanel>
                 </Border>
@@ -705,10 +708,10 @@
             Margin="0,0,12,0"
             HorizontalAlignment="Right"
             VerticalAlignment="Center"
-            Background="{ThemeResource AppCardBackgroundBrush}"
-            BorderBrush="{ThemeResource AppCardBorderBrush}"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
-            CornerRadius="8"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
             Padding="6"
             PointerPressed="OnCardPressed">
             <StackPanel Spacing="2">
@@ -719,7 +722,7 @@
                     IsChecked="True"
                     ToolTipService.ToolTip="画笔"
                     Click="OnToolClick">
-                    <ic:SymbolIcon IconVariant="Regular" Symbol="Pen" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Pen" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                 </ToggleButton>
                 <!-- 几何图形 -->
                 <ToggleButton
@@ -727,7 +730,7 @@
                     Style="{StaticResource ToolToggleStyle}"
                     ToolTipService.ToolTip="几何图形"
                     Click="OnToolClick">
-                    <ic:SymbolIcon IconVariant="Regular" Symbol="Shapes" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Shapes" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                 </ToggleButton>
                 <!-- 擦除 -->
                 <ToggleButton
@@ -735,7 +738,7 @@
                     Style="{StaticResource ToolToggleStyle}"
                     ToolTipService.ToolTip="擦除"
                     Click="OnToolClick">
-                    <ic:SymbolIcon IconVariant="Regular" Symbol="Eraser" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Eraser" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                 </ToggleButton>
                 <!-- 工具 -->
                 <ToggleButton
@@ -743,20 +746,20 @@
                     Style="{StaticResource ToolToggleStyle}"
                     ToolTipService.ToolTip="工具"
                     Click="OnToolClick">
-                    <ic:SymbolIcon IconVariant="Regular" Symbol="Ruler" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Ruler" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                 </ToggleButton>
                 <!-- 分隔 -->
                 <Border
                     Height="1"
                     Margin="8,4"
-                    Background="{ThemeResource AppCardBorderBrush}" />
+                    Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
                 <!-- 返回主面板 -->
                 <Button
                     x:Name="BackButton"
                     Style="{StaticResource ToolButtonStyle}"
                     ToolTipService.ToolTip="返回主面板"
                     Click="OnBackClick">
-                    <ic:SymbolIcon IconVariant="Regular" Symbol="ArrowLeft" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="ArrowLeft" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                 </Button>
             </StackPanel>
         </Border>

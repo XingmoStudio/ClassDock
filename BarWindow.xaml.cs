@@ -313,6 +313,7 @@ public sealed partial class BarWindow : Window
         panel.AppWindow.Move(new PointInt32(_closedXpx, _panelTopPx));
         if (!panel.AppWindow.IsVisible) panel.AppWindow.Show(activateWindow: false);
         panel.IsOpen = true;
+        panel.ShowMainMenu(); // 每次展开都回到主菜单
         panel.Activate();
         AppWindow.Hide(); // 面板打开期间隐藏白条
         StartFocusWatch();

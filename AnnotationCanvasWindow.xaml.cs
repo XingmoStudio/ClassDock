@@ -34,7 +34,7 @@ public enum AnnotationTool
     Ruler
 }
 
-/// <summary>笔类型。激光笔暂未开放。</summary>
+/// <summary>笔类型。</summary>
 public enum PenKind
 {
     Hard,
@@ -99,6 +99,9 @@ public sealed partial class AnnotationCanvasWindow : Window
     private readonly Stack<EditAction> _undo = [];
     private readonly Stack<EditAction> _redo = [];
 
+    /// <summary>激光笔笔迹：不参与撤销/擦除，抬笔后按延时自动淡出。</summary>
+    private readonly List<LaserStroke> _laserStrokes = [];
+
     // 每根指针一个独立绘制会话：绘制/擦除/图形状态都挂在会话上，互不干扰
     private readonly Dictionary<uint, PointerSession> _sessions = [];
 
@@ -120,6 +123,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         public required AnnotationTool Tool { get; init; }
 
         public InkStroke? Current;       // 正在绘制的笔迹
+        public LaserStroke? Laser;       // 正在绘制的激光笔笔迹
         public InkStroke? ShapeDraft;    // 几何图形/贴边直线预览草稿
         public Point ShapeStart;         // 图形起始点
 
@@ -170,6 +174,13 @@ public sealed partial class AnnotationCanvasWindow : Window
         public double MinX, MinY, MaxX, MaxY;
     }
 
+    /// <summary>一条激光笔笔迹：外光晕 / 彩色描边 / 银白内芯的多条折线共享同一组采样点，抬笔后整体淡出。</summary>
+    private sealed class LaserStroke
+    {
+        public required List<Polyline> Lines { get; init; }
+        public List<Point> Points { get; } = [];
+    }
+
     /// <summary>一次可撤销的编辑，撤销与重做各自维护画布状态。</summary>
     private sealed class EditAction(Action undo, Action redo)
     {
@@ -177,11 +188,12 @@ public sealed partial class AnnotationCanvasWindow : Window
         public void Redo() => redo();
     }
 
-    /// <summary>笔类型对应的基准线宽：荧光笔最宽，软笔略宽于硬笔。</summary>
+    /// <summary>笔类型对应的基准线宽：荧光笔最宽，激光笔略宽于硬笔，软笔介于两者之间。</summary>
     private double NominalThickness => _penKind switch
     {
         PenKind.Highlighter => _penThickness * 2.8,
         PenKind.Soft => _penThickness * 1.8,
+        PenKind.Laser => _penThickness * 1.5,
         _ => _penThickness
     };
 
@@ -190,6 +202,9 @@ public sealed partial class AnnotationCanvasWindow : Window
 
     /// <summary>窗口的原生句柄（HWND）。</summary>
     public IntPtr Hwnd { get; }
+
+    /// <summary>激光笔笔迹在抬笔后停留的时间（秒），到时开始淡出。默认 1.5 秒。</summary>
+    public double LaserFadeDelaySeconds { get; set; } = 1.5;
 
     // ── 擦除模式下隐藏系统光标 ──
     // WinUI 3 没有直接隐藏鼠标光标的 API，这里拦截窗口的 WM_SETCURSOR：
@@ -2092,16 +2107,18 @@ public sealed partial class AnnotationCanvasWindow : Window
         }
     }
 
-    /// <summary>笔类型单选：硬笔 / 软笔 / 荧光笔可用，激光笔暂未开放。</summary>
+    // 笔类型单选：硬笔 / 软笔 / 荧光笔 / 激光笔
     private void OnPenKindClick(object sender, RoutedEventArgs e)
     {
         var clicked = (ToggleButton)sender;
         HardPenButton.IsChecked = ReferenceEquals(clicked, HardPenButton);
         SoftPenButton.IsChecked = ReferenceEquals(clicked, SoftPenButton);
         HighlighterButton.IsChecked = ReferenceEquals(clicked, HighlighterButton);
+        LaserButton.IsChecked = ReferenceEquals(clicked, LaserButton);
 
         _penKind = ReferenceEquals(clicked, SoftPenButton) ? PenKind.Soft
             : ReferenceEquals(clicked, HighlighterButton) ? PenKind.Highlighter
+            : ReferenceEquals(clicked, LaserButton) ? PenKind.Laser
             : PenKind.Hard;
         UpdateThicknessVisuals();
     }
@@ -2159,6 +2176,12 @@ public sealed partial class AnnotationCanvasWindow : Window
                 break;
 
             case AnnotationTool.Pen:
+                // 激光笔：自由笔迹、不做贴边吸附，抬笔后延时淡出
+                if (_penKind == PenKind.Laser)
+                {
+                    session.Laser = BeginLaserStroke(position);
+                    break;
+                }
                 // 落笔在直尺刻度边或量具可吸附边附近：贴边画直线；否则正常自由笔迹
                 if (TrySnapToAnyEdge(position) is { } snap)
                 {
@@ -2505,6 +2528,96 @@ public sealed partial class AnnotationCanvasWindow : Window
         return stroke;
     }
 
+    /// <summary>激光笔内芯的银白色。</summary>
+    private static readonly Color LaserCoreColor = Color.FromArgb(0xFF, 0xF4, 0xF4, 0xF4);
+
+    /// <summary>新建一条激光笔笔迹：由外到内为淡光晕、强光晕、彩色描边、银白内芯。</summary>
+    private LaserStroke BeginLaserStroke(Point p)
+    {
+        double ring = NominalThickness;
+        var lines = new List<Polyline>
+        {
+            NewLaserLine(_penColor, ring * 3.4, 0.10),
+            NewLaserLine(_penColor, ring * 2.1, 0.24),
+            NewLaserLine(_penColor, ring, 1),
+            NewLaserLine(LaserCoreColor, ring * 0.42, 1)
+        };
+        foreach (var line in lines)
+        {
+            line.Points.Add(p);
+            InkLayer.Children.Add(line);
+        }
+
+        var laser = new LaserStroke { Lines = lines };
+        laser.Points.Add(p);
+        return laser;
+    }
+
+    private static Polyline NewLaserLine(Color color, double thickness, double opacity) => new()
+    {
+        Stroke = new SolidColorBrush(color),
+        StrokeThickness = thickness,
+        Opacity = opacity,
+        StrokeLineJoin = PenLineJoin.Round,
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round,
+        IsHitTestVisible = false
+    };
+
+    private static void AppendLaserPoint(LaserStroke laser, Point p)
+    {
+        laser.Points.Add(p);
+        foreach (var line in laser.Lines) line.Points.Add(p);
+    }
+
+    /// <summary>抬笔：补点成圆点后，按 LaserFadeDelaySeconds 延时开始淡出。</summary>
+    private void FinishLaserStroke(LaserStroke laser)
+    {
+        if (laser.Points.Count == 1)
+        {
+            var p = laser.Points[0];
+            AppendLaserPoint(laser, new Point(p.X + 0.5, p.Y));
+        }
+
+        _laserStrokes.Add(laser);
+        var timer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(Math.Max(0, LaserFadeDelaySeconds))
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            // 延时期间可能已被清空：元素不在图层里就结束
+            if (!InkLayer.Children.Contains(laser.Lines[0])) return;
+            StartLaserFade(laser);
+        };
+        timer.Start();
+    }
+
+    /// <summary>激光笔淡出：整体降低不透明度后从图层移除。</summary>
+    private void StartLaserFade(LaserStroke laser)
+    {
+        var storyboard = new Storyboard();
+        foreach (var line in laser.Lines)
+        {
+            var animation = new DoubleAnimation
+            {
+                To = 0,
+                Duration = new Duration(TimeSpan.FromMilliseconds(450)),
+                EnableDependentAnimation = true
+            };
+            Storyboard.SetTarget(animation, line);
+            Storyboard.SetTargetProperty(animation, "Opacity");
+            storyboard.Children.Add(animation);
+        }
+        storyboard.Completed += (_, _) =>
+        {
+            foreach (var line in laser.Lines) InkLayer.Children.Remove(line);
+            _laserStrokes.Remove(laser);
+        };
+        storyboard.Begin();
+    }
+
     /// <summary>追加一个采样点。软笔按“点间距≈笔速”估算笔压：行笔快则细、慢则粗。</summary>
     private void AppendStrokePoint(InkStroke stroke, Point p)
     {
@@ -2804,6 +2917,15 @@ public sealed partial class AnnotationCanvasWindow : Window
             return;
         }
 
+        if (session.Laser is not null)
+        {
+            var lastLaser = session.Laser.Points[^1];
+            double minLaserDistance = MinSampleDistance;
+            if (Math.Abs(p.X - lastLaser.X) < minLaserDistance && Math.Abs(p.Y - lastLaser.Y) < minLaserDistance) return;
+            AppendLaserPoint(session.Laser, p);
+            return;
+        }
+
         if (session.Current is null) return;
         var last = session.Current.Points[^1];
         // 过滤抖动：采样点间距过小会让法线方向乱跳，轮廓更容易自交；间距档位由设置决定
@@ -2878,6 +3000,12 @@ public sealed partial class AnnotationCanvasWindow : Window
             FinishPenStroke(session.Current);
         }
         session.Current = null;
+
+        if (session.Laser is not null)
+        {
+            FinishLaserStroke(session.Laser);
+        }
+        session.Laser = null;
         CommitErase(session);
         bool wasErasing = session.Erasing;
         session.Erasing = false;
@@ -3189,6 +3317,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         FinishAllSessions();
         // 清空视为开启新的一页：不做撤销
         _strokes.Clear();
+        _laserStrokes.Clear();
         _undo.Clear();
         _redo.Clear();
         InkLayer.Children.Clear();
