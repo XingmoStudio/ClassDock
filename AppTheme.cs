@@ -2,7 +2,6 @@ using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
-using System.Collections.Generic;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 
@@ -49,13 +48,9 @@ internal static class AppTheme
     private static readonly SolidColorBrush AccentHoverFillBrush = new();
     private static readonly SolidColorBrush AccentPressedFillBrush = new();
     private static readonly SolidColorBrush OnAccentFillBrush = new();
-    private static readonly SolidColorBrush AccentTintFillBrush = new();
-    private static readonly SolidColorBrush AccentTintHoverFillBrush = new();
-    private static readonly SolidColorBrush AccentTintPressedFillBrush = new();
 
     private static readonly List<FrameworkElement> Roots = [];
     private static readonly Dictionary<FrameworkElement, ResourceDictionary> RootDictionaries = [];
-    private static readonly Dictionary<FrameworkElement, ElementTheme> RootThemes = [];
 
     private static DispatcherQueue? _dispatcher;
     private static UISettings? _uiSettings;
@@ -80,15 +75,6 @@ internal static class AppTheme
 
     /// <summary>强调色填充上的文字颜色。</summary>
     public static SolidColorBrush OnAccentBrush => OnAccentFillBrush;
-
-    /// <summary>强调色淡底色（选中项背景）。</summary>
-    public static SolidColorBrush AccentTintBrush => AccentTintFillBrush;
-
-    /// <summary>强调色淡底色悬停。</summary>
-    public static SolidColorBrush AccentTintHoverBrush => AccentTintHoverFillBrush;
-
-    /// <summary>强调色淡底色按下。</summary>
-    public static SolidColorBrush AccentTintPressedBrush => AccentTintPressedFillBrush;
 
     /// <summary>当前设置的主题模式。</summary>
     public static AppThemeMode Mode => AppSettings.ThemeMode;
@@ -145,10 +131,8 @@ internal static class AppTheme
 
     /// <summary>把某一窗口接入统一主题：设置根元素明暗并注入强调色资源，
     /// 使 RadioButton / ToggleSwitch / TextBox 等默认控件也跟随应用强调色。</summary>
-    public static void Apply(FrameworkElement root)
-    {
+    public static void Apply(FrameworkElement root)    {
         if (!Roots.Contains(root)) Roots.Add(root);
-        RootThemes[root] = CurrentElementTheme;
         root.RequestedTheme = CurrentElementTheme;
 
         var wrapper = CreateDictionaryForCurrentTheme();
@@ -170,7 +154,6 @@ internal static class AppTheme
     {
         Roots.Remove(root);
         RootDictionaries.Remove(root);
-        RootThemes.Remove(root);
     }
 
     /// <summary>重新应用当前主题到所有已接入窗口（调试事件触发用）。</summary>
@@ -229,9 +212,6 @@ internal static class AppTheme
         AccentHoverFillBrush.Color = hover;
         AccentPressedFillBrush.Color = pressed;
         OnAccentFillBrush.Color = Luminance(fill) > 0.55 ? Colors.Black : Colors.White;
-        AccentTintFillBrush.Color = WithAlpha(fill, 0x16);
-        AccentTintHoverFillBrush.Color = WithAlpha(fill, 0x24);
-        AccentTintPressedFillBrush.Color = WithAlpha(fill, 0x32);
 
         // 应用级资源：让 ContentDialog / Flyout 等弹出层也使用统一强调色
         ApplyGlobalEntries();
@@ -239,7 +219,6 @@ internal static class AppTheme
         // 已接入窗口：同步明暗并替换强调色资源字典
         foreach (var root in Roots)
         {
-            RootThemes[root] = CurrentElementTheme;
             root.RequestedTheme = CurrentElementTheme;
 
             var wrapper = CreateDictionaryForCurrentTheme();
@@ -385,9 +364,14 @@ internal static class AppTheme
             (byte)(color.G * (1 - amount)),
             (byte)(color.B * (1 - amount)));
 
-    private static Color WithAlpha(Color color, byte alpha) =>
-        ColorFromArgb(alpha, color.R, color.G, color.B);
-
     private static double Luminance(Color color) =>
         (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255;
+
+    /// <summary>按当前设置给窗口套用系统材质：云母或亚克力。</summary>
+    public static void ApplyWindowMaterial(Window window)
+    {
+        window.SystemBackdrop = AppSettings.WindowMaterial == WindowMaterialMode.Acrylic
+            ? new DesktopAcrylicBackdrop()
+            : new MicaBackdrop();
+    }
 }

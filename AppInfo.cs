@@ -9,7 +9,7 @@ namespace ClassDock;
 public static class AppInfo
 {
     /// <summary>版本代号，与版本号一起显示在标题栏和关于页。</summary>
-    public const string Codename = "PaintingTheWorld";
+    public const string Codename = "RecollectionGarden";
 
     /// <summary>
     /// 显示用版本号：取 AssemblyInformationalVersion，与 &lt;Version&gt; 完全一致，
@@ -18,7 +18,7 @@ public static class AppInfo
     /// </summary>
     public static string Version { get; } = ResolveVersion();
 
-    /// <summary>标题栏 / 关于页的完整文案，如 0.0.7.9 (Codename PaintingTheWorld)。</summary>
+    /// <summary>标题栏 / 关于页的完整文案，如 0.0.7.9 (Codename RecollectionGarden)。</summary>
     public static string VersionWithCodename => $"{Version} (Codename {Codename})";
 
     private static string ResolveVersion()

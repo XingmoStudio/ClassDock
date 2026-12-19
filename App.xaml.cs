@@ -4,15 +4,13 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Win32;
 using System.Diagnostics;
-using System.IO;
-using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 // ── App ──
 // 应用入口、设置持久化与崩溃处理策略。
 
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
-using Windows.UI.ViewManagement;
 
 namespace ClassDock;
 
@@ -51,6 +49,59 @@ public enum AnnotationSampleRate
     Low
 }
 
+/// <summary>窗口材质：云母 / 亚克力。</summary>
+public enum WindowMaterialMode
+{
+    Mica,
+    Acrylic
+}
+
+/// <summary>侧边栏菜单的显示方式：列表 / 手机启动器。</summary>
+public enum SidebarDisplayMode
+{
+    List,
+    PhoneLauncher
+}
+
+/// <summary>侧边栏所在的屏幕一侧。</summary>
+public enum SidebarSide
+{
+    Right,
+    Left
+}
+
+/// <summary>侧边栏主菜单项的 id、标题与图标。</summary>
+public static class SidebarItemIds
+{
+    public const string Annotation = "annotation";
+    public const string Screenshot = "screenshot";
+    public const string LightBoard = "lightboard";
+
+    public static readonly IReadOnlyList<string> All = new[] { Annotation, Screenshot, LightBoard };
+
+    public static string GetTitle(string id) => id switch
+    {
+        Screenshot => "屏幕截图",
+        LightBoard => "轻白板",
+        _ => "批注"
+    };
+
+    public static string GetIcon(string id) => id switch
+    {
+        Screenshot => "ScreenCut",
+        LightBoard => "Whiteboard",
+        _ => "Signature"
+    };
+
+    /// <summary>功能说明：用于「功能库」对话框中的卡片描述。</summary>
+    public static string GetDescription(string id) => id switch
+    {
+        Screenshot => "打开截图菜单，选择区域截图、窗口截图等方式。",
+        LightBoard => "轻量白板，随手书写与整理板书思路。",
+        _ => "进入全屏批注，用画笔在屏幕上直接标注。"
+    };
+}
+
 /// <summary>应用级设置的持久化，存于程序目录下的 data\Config.json（不可写时回退到用户数据目录）。</summary>
 internal static class AppSettings
 {
@@ -78,8 +129,138 @@ internal static class AppSettings
     /// <summary>是否允许按住侧边栏上下拖动调整位置。</summary>
     public static bool BarVerticalDragEnabled { get; set; }
 
+    /// <summary>窗口材质发生变化时触发（设置窗口与侧边栏面板据此即时切换）。</summary>
+    public static event Action? WindowMaterialChanged;
+
+    private static WindowMaterialMode _windowMaterial = WindowMaterialMode.Mica;
+
+    /// <summary>窗口材质：设置窗口与侧边栏展开面板使用的系统材质。</summary>
+    public static WindowMaterialMode WindowMaterial
+    {
+        get => _windowMaterial;
+        set
+        {
+            if (_windowMaterial == value) return;
+            _windowMaterial = value;
+            WindowMaterialChanged?.Invoke();
+        }
+    }
+
+    /// <summary>侧边栏相关选项（显示方式、菜单项、双侧显示）发生变化时触发。</summary>
+    public static event Action? SidebarOptionsChanged;
+
+    private static SidebarDisplayMode _sidebarDisplayMode = SidebarDisplayMode.List;
+
+    /// <summary>侧边栏菜单的显示方式。</summary>
+    public static SidebarDisplayMode SidebarDisplay
+    {
+        get => _sidebarDisplayMode;
+        set
+        {
+            if (_sidebarDisplayMode == value) return;
+            _sidebarDisplayMode = value;
+            SidebarOptionsChanged?.Invoke();
+        }
+    }
+
+    private static bool _sidebarBothSides;
+
+    /// <summary>是否在屏幕左右两侧都显示侧边栏（同一时间只有一侧可唤起菜单）。</summary>
+    public static bool SidebarBothSides
+    {
+        get => _sidebarBothSides;
+        set
+        {
+            if (_sidebarBothSides == value) return;
+            _sidebarBothSides = value;
+            SidebarOptionsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>两侧侧边栏的垂直位置是否同步调整。</summary>
+    public static bool SidebarSyncVerticalPositions { get; set; } = true;
+
+    /// <summary>左右任一側边栏垂直位置保存后触发，用于同步另一侧。</summary>
+    public static event Action? SidebarVerticalPositionChanged;
+
+    /// <summary>通知两侧侧边栏同步垂直位置。</summary>
+    public static void NotifySidebarVerticalPositionChanged()
+        => SidebarVerticalPositionChanged?.Invoke();
+
+    private static int _sidebarLauncherColumns = 3;
+
+    /// <summary>手机启动器样式每行的图标数量（1-6）。</summary>
+    public static int SidebarLauncherColumns
+    {
+        get => _sidebarLauncherColumns;
+        set
+        {
+            int next = Math.Clamp(value, 1, 6);
+            if (_sidebarLauncherColumns == next) return;
+            _sidebarLauncherColumns = next;
+            SidebarOptionsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>侧边栏菜单项（按顺序保存 id，可在设置中排序、删除与恢复）。</summary>
+    public static List<string> SidebarMenuItems { get; } = new()
+    {
+        SidebarItemIds.Annotation, SidebarItemIds.Screenshot, SidebarItemIds.LightBoard
+    };
+
+    /// <summary>侧边栏菜单项发生增删改或排序时触发。</summary>
+    public static event Action? SidebarMenuChanged;
+
+    /// <summary>用给定顺序替换菜单项（会过滤非法 id 并去重）。</summary>
+    public static void SetSidebarMenuItems(IEnumerable<string> ids)
+    {
+        var next = ids.Where(SidebarItemIds.All.Contains).Distinct().ToList();
+        if (next.SequenceEqual(SidebarMenuItems)) return;
+        SidebarMenuItems.Clear();
+        SidebarMenuItems.AddRange(next);
+        SidebarMenuChanged?.Invoke();
+    }
+
+    /// <summary>侧边栏菜单项的自定义名称（未设置时使用默认名称）。</summary>
+    public static Dictionary<string, string> SidebarMenuTitles { get; } = new();
+
+    /// <summary>取菜单项显示名：优先自定义名称。</summary>
+    public static string GetSidebarMenuTitle(string id)
+        => SidebarMenuTitles.TryGetValue(id, out var title) && !string.IsNullOrWhiteSpace(title)
+            ? title
+            : SidebarItemIds.GetTitle(id);
+
+    /// <summary>设置菜单项自定义名称；空名称表示恢复默认。</summary>
+    public static void SetSidebarMenuTitle(string id, string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            if (!SidebarMenuTitles.Remove(id)) return;
+        }
+        else
+        {
+            title = title.Trim();
+            if (SidebarMenuTitles.TryGetValue(id, out var old) && old == title) return;
+            SidebarMenuTitles[id] = title;
+        }
+        SidebarMenuChanged?.Invoke();
+    }
+
+    /// <summary>恢复默认菜单顺序。</summary>
+    public static void ResetSidebarMenuItems()
+        => SetSidebarMenuItems(new[]
+        {
+            SidebarItemIds.Annotation, SidebarItemIds.Screenshot, SidebarItemIds.LightBoard
+        });
+
+    /// <summary>「轻白板」是否已随版本升级补入菜单（只补一次，之后删除不再加回）。</summary>
+    private static bool SidebarMenuLightBoardAdded { get; set; }
+
     /// <summary>侧边栏在屏幕可移动行程中的垂直位置比例（0=顶部，1=底部）。</summary>
     public static double BarVerticalRatio { get; set; } = 0.5;
+
+    /// <summary>左侧侧边栏的垂直位置比例（与右侧相互独立）。</summary>
+    public static double BarVerticalRatioLeft { get; set; } = 0.5;
 
     /// <summary>批注交互模式。</summary>
     public static AnnotationInteractionMode InteractionMode { get; set; } = AnnotationInteractionMode.Desktop;
@@ -174,6 +355,7 @@ internal static class AppSettings
 
     private static void Load()
     {
+        bool migrated = false;
         try
         {
             if (!File.Exists(AppPaths.ConfigFile)) return;
@@ -188,8 +370,41 @@ internal static class AppSettings
                 CustomAccentArgb = unchecked(model.CustomAccentArgb | (int)0xFF000000);
                 AnimationLevel = Enum.IsDefined(model.AnimationLevel) ? model.AnimationLevel : AnimationLevel.Standard;
                 BarVerticalDragEnabled = model.BarVerticalDragEnabled;
+                WindowMaterial = Enum.IsDefined(model.WindowMaterial) ? model.WindowMaterial : WindowMaterialMode.Mica;
+                SidebarDisplay = Enum.IsDefined(model.SidebarDisplay) ? model.SidebarDisplay : SidebarDisplayMode.List;
+                SidebarBothSides = model.SidebarBothSides;
+                SidebarSyncVerticalPositions = model.SidebarSyncVerticalPositions;
+                SidebarLauncherColumns = model.SidebarLauncherColumns is >= 1 and <= 6 ? model.SidebarLauncherColumns : 3;
+                if (model.SidebarMenuItems is { Length: > 0 })
+                {
+                    SetSidebarMenuItems(model.SidebarMenuItems);
+                }
+                // 旧配置升级：一次性把「轻白板」补进菜单，之后用户删除不会再被加回
+                if (!model.SidebarMenuLightBoardAdded)
+                {
+                    SidebarMenuLightBoardAdded = true;
+                    if (!SidebarMenuItems.Contains(SidebarItemIds.LightBoard))
+                    {
+                        SetSidebarMenuItems(SidebarMenuItems.Append(SidebarItemIds.LightBoard).ToArray());
+                    }
+                    migrated = true;
+                }
+                SidebarMenuTitles.Clear();
+                if (model.SidebarMenuTitles is not null)
+                {
+                    foreach (var pair in model.SidebarMenuTitles)
+                    {
+                        if (SidebarItemIds.All.Contains(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value))
+                        {
+                            SidebarMenuTitles[pair.Key] = pair.Value;
+                        }
+                    }
+                }
                 BarVerticalRatio = double.IsFinite(model.BarVerticalRatio)
                     ? Math.Clamp(model.BarVerticalRatio, 0, 1)
+                    : 0.5;
+                BarVerticalRatioLeft = double.IsFinite(model.BarVerticalRatioLeft)
+                    ? Math.Clamp(model.BarVerticalRatioLeft, 0, 1)
                     : 0.5;
                 InteractionMode = Enum.IsDefined(model.InteractionMode) ? model.InteractionMode : AnnotationInteractionMode.Desktop;
                 RememberPenColor = model.RememberPenColor;
@@ -210,6 +425,7 @@ internal static class AppSettings
         {
             // 配置损坏时回落到默认值，不阻塞启动
         }
+        if (migrated) Save();
     }
 
     public static void Save()
@@ -228,7 +444,16 @@ internal static class AppSettings
                     CustomAccentArgb = CustomAccentArgb,
                     AnimationLevel = AnimationLevel,
                     BarVerticalDragEnabled = BarVerticalDragEnabled,
+                    WindowMaterial = WindowMaterial,
+                    SidebarDisplay = SidebarDisplay,
+                    SidebarBothSides = SidebarBothSides,
+                    SidebarSyncVerticalPositions = SidebarSyncVerticalPositions,
+                    SidebarLauncherColumns = SidebarLauncherColumns,
+                    SidebarMenuItems = SidebarMenuItems.ToArray(),
+                    SidebarMenuTitles = SidebarMenuTitles.Count > 0 ? new Dictionary<string, string>(SidebarMenuTitles) : null,
+                    SidebarMenuLightBoardAdded = SidebarMenuLightBoardAdded,
                     BarVerticalRatio = BarVerticalRatio,
+                    BarVerticalRatioLeft = BarVerticalRatioLeft,
                     InteractionMode = InteractionMode,
                     RememberPenColor = RememberPenColor,
                     LastPenColorArgb = LastPenColorArgb,
@@ -257,7 +482,16 @@ internal static class AppSettings
         public int CustomAccentArgb { get; set; } = unchecked((int)0xFF0078D4);
         public AnimationLevel AnimationLevel { get; set; } = AnimationLevel.Standard;
         public bool BarVerticalDragEnabled { get; set; }
+        public WindowMaterialMode WindowMaterial { get; set; } = WindowMaterialMode.Mica;
+        public SidebarDisplayMode SidebarDisplay { get; set; } = SidebarDisplayMode.List;
+        public bool SidebarBothSides { get; set; }
+        public bool SidebarSyncVerticalPositions { get; set; } = true;
+        public int SidebarLauncherColumns { get; set; } = 3;
+        public string[]? SidebarMenuItems { get; set; }
+        public Dictionary<string, string>? SidebarMenuTitles { get; set; }
+        public bool SidebarMenuLightBoardAdded { get; set; }
         public double BarVerticalRatio { get; set; } = 0.5;
+        public double BarVerticalRatioLeft { get; set; } = 0.5;
         public AnnotationInteractionMode InteractionMode { get; set; } = AnnotationInteractionMode.Desktop;
         public bool RememberPenColor { get; set; } = true;
         public int LastPenColorArgb { get; set; } = unchecked((int)0xFFE81123);
@@ -718,6 +952,8 @@ public partial class App : Application
     /// <summary>单实例互斥体名称（当前会话内）。</summary>
     private const string SingleInstanceMutexName = "ClassDock.SingleInstance";
 
+    /// <summary>持有到进程退出，保证互斥体在运行期间不被回收释放。</summary>
+    [SuppressMessage("Style", "IDE0052:Remove unread private members", Justification = "互斥体需在进程存活期间保持引用")]
     private Mutex? _instanceMutex;
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -739,9 +975,69 @@ public partial class App : Application
             return;
         }
 
-        // 入口窗口：右缘侧边栏（面板由它按需创建与显示）
-        _barWindow = new BarWindow();
+        // 动画级别为「无」：跳过闪屏，直接进入
+        if (AppSettings.AnimationLevel == AnimationLevel.None)
+        {
+            ShowMainWindow();
+            return;
+        }
+
+        // 启动动画：先亮出闪屏，侧边栏就绪后淡出
+        var splash = new SplashWindow();
+        splash.Activate();
+        _ = RunStartupAnimationAsync(splash);
+    }
+
+    /// <summary>创建并显示右缘侧边栏，并按设置挂上左侧副栏。</summary>
+    private void ShowMainWindow()
+    {
+        if (_barWindow is not null) return;
+
+        _barWindow = new BarWindow(SidebarSide.Right);
         _barWindow.Activate();
+
+        // 双侧显示：按设置在左侧再挂一条侧边栏
+        AppSettings.SidebarOptionsChanged += SyncLeftBar;
+        SyncLeftBar();
+    }
+
+    /// <summary>启动动画：进度条推进的同时创建主窗口，结束后淡出闪屏。
+    /// 动画只负责观感，任何异常都要保证主窗口最终可见。</summary>
+    private async Task RunStartupAnimationAsync(SplashWindow splash)
+    {
+        try
+        {
+            splash.SetStatus("正在加载设置…");
+            await splash.AnimateProgressAsync(45, 260);
+
+            splash.SetStatus("正在载入侧边栏…");
+            ShowMainWindow();
+            await splash.AnimateProgressAsync(100, 320);
+
+            await splash.CloseAnimatedAsync();
+        }
+        catch
+        {
+            splash.Close();
+            ShowMainWindow();
+        }
+    }
+
+    private Window? _leftBarWindow;
+
+    /// <summary>按「允许屏幕两侧都显示侧边栏」增删左侧侧边栏。</summary>
+    private void SyncLeftBar()
+    {
+        if (AppSettings.SidebarBothSides && _leftBarWindow is null)
+        {
+            _leftBarWindow = new BarWindow(SidebarSide.Left);
+            _leftBarWindow.Activate();
+        }
+        else if (!AppSettings.SidebarBothSides && _leftBarWindow is not null)
+        {
+            _leftBarWindow.Close();
+            _leftBarWindow = null;
+        }
     }
 
     /// <summary>尝试持有单实例互斥体；已存在实例时返回 false。互斥体在进程退出时自动释放。</summary>

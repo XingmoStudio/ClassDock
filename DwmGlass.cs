@@ -32,9 +32,6 @@ internal static class DwmGlass
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
 
-    private const int DwmwaWindowCornerPreference = 33;
-    private const int DwmwcpRoundSmall = 3;
-
     // ── 玻璃扩展 ──
 
     /// <summary>
@@ -51,6 +48,9 @@ internal static class DwmGlass
     }
 
     // ── 圆角控制 ──
+
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwcpRoundSmall = 3;
 
     /// <summary>
     /// 使用 DWM 小圆角平滑裁剪窗口。

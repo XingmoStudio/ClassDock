@@ -5,14 +5,15 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Windows.Graphics;
 // ── BarWindow ──
-// 屏幕右缘交互白条：透明热区 + 白色胶囊握把，负责面板的开关与拖拽跟手。
+// 屏幕边缘交互白条：透明热区 + 白色胶囊握把，负责面板的开关与拖拽跟手。
+// 支持左右两侧：同一时间只有一侧的面板可展开。
 
 using WinRT.Interop;
 
 namespace ClassDock;
 
 /// <summary>
-/// 屏幕右缘的侧边栏：
+/// 屏幕边缘的侧边栏：
 /// - 12 DIP 宽、全屏高的透明热区窗口，置顶、无边框、不激活（WS_EX_NOACTIVATE）
 /// - 白色胶囊握把居中，hover 时 3x32 → 4x40、透明度 0.85 → 1
 /// - 点击切换面板；按住向内拖拽跟手露出面板，松手按阈值吸附
@@ -21,12 +22,16 @@ public sealed partial class BarWindow : Window
 {
     private const double BarWidthDip = 8;       // 白条宽度
     private const double BarHeightDip = 80;     // 白条高度（短小胶囊）
-    private const int BarInsetPx = 9;           // 距屏幕右缘的内缩（物理像素）
-    private const double RightMarginDip = 12;   // 面板展开后距右缘的距离
+    private const int BarInsetPx = 9;           // 距屏幕边缘的内缩（物理像素）
+    private const double EdgeMarginDip = 12;    // 面板展开后距屏幕边缘的距离
     private const double DeadzoneDip = 4;       // 点击 vs 拖拽死区
     private const double OpenThresholdDip = 40; // 拖拽判定阈值
     private const int AnimMs = 280;             // 滑入滑出时长
 
+    // 同一时间只允许一侧展开面板
+    private static BarWindow? _activeBar;
+
+    private readonly SidebarSide _side;
     private PanelWindow? _panel;
     private IntPtr _hwnd;
 
@@ -38,7 +43,7 @@ public sealed partial class BarWindow : Window
     private int _screenWpx, _screenHpx;
     private double _scale = 1;
     private int _barWpx, _barHpx, _barLeftPx, _barTopPx;
-    private int _panelWpx, _panelHpx, _panelTopPx, _spanPx;
+    private int _panelWpx, _panelHpx, _panelTopPx, _spanPx, _edgeMarginPx;
     private int _openXpx, _closedXpx;
 
     private enum DragAxis { None, Horizontal, Vertical }
@@ -53,8 +58,9 @@ public sealed partial class BarWindow : Window
     private DispatcherTimer? _animTimer;
     private DispatcherTimer? _focusWatchTimer;
 
-    public BarWindow()
+    public BarWindow(SidebarSide side = SidebarSide.Right)
     {
+        _side = side;
         InitializeComponent();
         App.ApplyWindowIcon(AppWindow);
         _hwnd = WindowNative.GetWindowHandle(this);
@@ -67,6 +73,28 @@ public sealed partial class BarWindow : Window
         Grip.PointerMoved += OnPointerMoved;
         Grip.PointerReleased += OnPointerReleased;
         Grip.PointerCaptureLost += OnCaptureLost;
+        AppSettings.SidebarVerticalPositionChanged += OnSidebarVerticalPositionChanged;
+
+        // 窗口关闭时释放面板与批注会话，并清理共享的活动侧引用
+        Closed += (_, _) =>
+        {
+            AppSettings.SidebarVerticalPositionChanged -= OnSidebarVerticalPositionChanged;
+            StopAnim();
+            StopFocusWatch();
+            if (ReferenceEquals(_activeBar, this)) _activeBar = null;
+            if (_annotationActive)
+            {
+                _annotationActive = false;
+                _annoCanvas?.Close();
+                _annoCanvas = null;
+            }
+            if (_panel is not null)
+            {
+                _panel.AnnotationRequested -= EnterAnnotation;
+                _panel.Close();
+                _panel = null;
+            }
+        };
     }
 
     /// <summary>配置窗口样式：无边框、置顶，并使用 DWM 小圆角平滑裁剪。</summary>
@@ -119,12 +147,17 @@ public sealed partial class BarWindow : Window
         _scale = Grip.XamlRoot?.RasterizationScale ?? 1;
         if (_scale <= 0) _scale = 1;
 
-        // 自身：右缘短小胶囊，按持久化比例恢复垂直位置。
+        // 自身：屏幕边缘短小胶囊，按持久化比例恢复垂直位置。
         _barWpx = Px(BarWidthDip);
         _barHpx = Px(BarHeightDip);
         int verticalRange = Math.Max(0, _screenHpx - _barHpx);
-        _barTopPx = Math.Clamp((int)Math.Round(verticalRange * AppSettings.BarVerticalRatio), 0, verticalRange);
-        _barLeftPx = _screenWpx - BarInsetPx - _barWpx;
+        double ratio = _side == SidebarSide.Left && !AppSettings.SidebarSyncVerticalPositions
+            ? AppSettings.BarVerticalRatioLeft
+            : AppSettings.BarVerticalRatio;
+        _barTopPx = Math.Clamp((int)Math.Round(verticalRange * ratio), 0, verticalRange);
+        _barLeftPx = _side == SidebarSide.Right
+            ? _screenWpx - BarInsetPx - _barWpx
+            : BarInsetPx;
         AppWindow.MoveAndResize(new RectInt32(_barLeftPx, _barTopPx, _barWpx, _barHpx));
         Grip.CornerRadius = new CornerRadius(BarWidthDip / 2);
 
@@ -134,13 +167,14 @@ public sealed partial class BarWindow : Window
         _panelWpx = Px(panelWdip);
         _panelHpx = Px(panelHdip);
         _panelTopPx = (_screenHpx - _panelHpx) / 2;
-        _spanPx = _panelWpx + Px(RightMarginDip);
-        _openXpx = _screenWpx - _spanPx;
-        _closedXpx = _screenWpx;
+        _edgeMarginPx = Px(EdgeMarginDip);
+        _spanPx = _panelWpx + _edgeMarginPx;
+        _openXpx = _side == SidebarSide.Right ? _screenWpx - _spanPx : _edgeMarginPx;
+        _closedXpx = _side == SidebarSide.Right ? _screenWpx : -_panelWpx;
 
         if (_panel is null)
         {
-            _panel = new PanelWindow();
+            _panel = new PanelWindow { Side = _side };
             _panel.AnnotationRequested += EnterAnnotation;
         }
         _panel.Configure(_panelWpx, _panelHpx, _panelTopPx, _closedXpx);
@@ -148,6 +182,11 @@ public sealed partial class BarWindow : Window
 
     /// <summary>DIP 转物理像素。</summary>
     private int Px(double dip) => (int)Math.Round(dip * _scale);
+
+    /// <summary>面板在给定展开偏移量（0=收起，span=完全展开）下的 X 坐标。</summary>
+    private int PanelXFor(double offsetPx) => _side == SidebarSide.Right
+        ? _screenWpx - (int)Math.Round(offsetPx)
+        : -_panelWpx + (int)Math.Round(offsetPx);
 
     // ── hover 握把 ──
 
@@ -210,7 +249,10 @@ public sealed partial class BarWindow : Window
         }
 
         if (_panel is null) return;
-        double inward = _startXdip - e.GetCurrentPoint(Grip).Position.X; // 向左(内)为正
+        // 向内（朝屏幕中心）为正：右侧向左拖动，左侧向右拖动
+        double inward = _side == SidebarSide.Right
+            ? _startXdip - e.GetCurrentPoint(Grip).Position.X
+            : e.GetCurrentPoint(Grip).Position.X - _startXdip;
         if (!_moved && Math.Abs(inward) <= DeadzoneDip) return;
 
         if (!_moved)
@@ -227,8 +269,7 @@ public sealed partial class BarWindow : Window
         double offsetPx = _wasOpen
             ? _spanPx + Math.Clamp(-inward, 0, _spanPx / _scale) * _scale
             : Math.Clamp(inward, 0, _spanPx / _scale) * _scale;
-        _panel.AppWindow.Move(
-            new PointInt32(_screenWpx - (int)Math.Round(offsetPx), _panelTopPx));
+        _panel.AppWindow.Move(new PointInt32(PanelXFor(offsetPx), _panelTopPx));
     }
 
     /// <summary>指针抬起：保存垂直位置，或按水平拖拽距离和方向决定面板吸附状态。</summary>
@@ -278,12 +319,33 @@ public sealed partial class BarWindow : Window
         _verticalDragArmed = false;
     }
 
+    /// <summary>同步模式或设置变化后，按配置重新摆放垂直位置。</summary>
+    private void OnSidebarVerticalPositionChanged()
+    {
+        if (_pressed || _barHpx <= 0) return;
+        int verticalRange = Math.Max(0, _screenHpx - _barHpx);
+        if (verticalRange <= 0) return;
+        double ratio = _side == SidebarSide.Left && !AppSettings.SidebarSyncVerticalPositions
+            ? AppSettings.BarVerticalRatioLeft
+            : AppSettings.BarVerticalRatio;
+        _barTopPx = Math.Clamp((int)Math.Round(verticalRange * ratio), 0, verticalRange);
+        AppWindow.Move(new PointInt32(_barLeftPx, _barTopPx));
+    }
+
     /// <summary>移动可见侧边栏并夹紧到当前屏幕的垂直可容纳范围。</summary>
     private void MoveBarVertical(int topPx)
     {
         int verticalRange = Math.Max(0, _screenHpx - _barHpx);
         _barTopPx = Math.Clamp(topPx, 0, verticalRange);
         AppWindow.Move(new PointInt32(_barLeftPx, _barTopPx));
+
+        // 同步模式：拖动过程中就把比例同步给另一侧，松手前两边已经齐平
+        if (!AppSettings.SidebarSyncVerticalPositions || verticalRange <= 0) return;
+        double ratio = Math.Clamp((double)_barTopPx / verticalRange, 0, 1);
+        if (Math.Abs(AppSettings.BarVerticalRatio - ratio) < 0.0005) return;
+        AppSettings.BarVerticalRatio = ratio;
+        AppSettings.BarVerticalRatioLeft = ratio;
+        AppSettings.NotifySidebarVerticalPositionChanged();
     }
 
     /// <summary>将当前位置保存为可移动行程比例，适配重启后的分辨率与 DPI 变化。</summary>
@@ -291,8 +353,23 @@ public sealed partial class BarWindow : Window
     {
         int verticalRange = Math.Max(0, _screenHpx - _barHpx);
         if (verticalRange <= 0) return;
-        AppSettings.BarVerticalRatio = Math.Clamp((double)_barTopPx / verticalRange, 0, 1);
+        double ratio = Math.Clamp((double)_barTopPx / verticalRange, 0, 1);
+        if (AppSettings.SidebarSyncVerticalPositions)
+        {
+            // 同步模式：两侧共用同一比例
+            AppSettings.BarVerticalRatio = ratio;
+            AppSettings.BarVerticalRatioLeft = ratio;
+        }
+        else if (_side == SidebarSide.Left)
+        {
+            AppSettings.BarVerticalRatioLeft = ratio;
+        }
+        else
+        {
+            AppSettings.BarVerticalRatio = ratio;
+        }
         AppSettings.Save();
+        AppSettings.NotifySidebarVerticalPositionChanged();
     }
 
     // ── 面板开关（带缓动动画） ──
@@ -308,6 +385,13 @@ public sealed partial class BarWindow : Window
     private void OpenPanelAnimated()
     {
         if (_panel is null) return;
+        // 同一时间只允许一侧展开：先收起另一侧
+        if (_activeBar is not null && !ReferenceEquals(_activeBar, this))
+        {
+            _activeBar.CloseFromOtherSide();
+        }
+        _activeBar = this;
+
         StopAnim();
         var panel = _panel;
         panel.AppWindow.Move(new PointInt32(_closedXpx, _panelTopPx));
@@ -324,6 +408,7 @@ public sealed partial class BarWindow : Window
     private void ClosePanelAnimated()
     {
         if (_panel is null) return;
+        if (ReferenceEquals(_activeBar, this)) _activeBar = null;
         StopFocusWatch();
         StopAnim();
         var panel = _panel;
@@ -332,6 +417,18 @@ public sealed partial class BarWindow : Window
         if (!panel.AppWindow.IsVisible) return;
         StartAnim(fromX: _openXpx, toX: _closedXpx,
             onDone: () => panel.AppWindow.Hide());
+    }
+
+    /// <summary>另一侧展开时强制收起本侧面板（不播放动画，避免争抢焦点）。</summary>
+    private void CloseFromOtherSide()
+    {
+        if (_panel is null) return;
+        StopFocusWatch();
+        StopAnim();
+        _panel.IsOpen = false;
+        _panel.AppWindow.Hide();
+        if (!AppWindow.IsVisible) AppWindow.Show(activateWindow: false);
+        if (ReferenceEquals(_activeBar, this)) _activeBar = null;
     }
 
     // ── 屏幕批注会话（画布 + 同窗口内的竖排工具栏） ──
@@ -370,7 +467,7 @@ public sealed partial class BarWindow : Window
         _annoCanvas = new AnnotationCanvasWindow();
         if (snapshot is not null) _annoCanvas.SetSnapshot(snapshot);
         _annoCanvas.ExitRequested += ExitAnnotation;
-        _annoCanvas.ShowFullscreen(_screenWpx, _screenHpx);
+        _annoCanvas.ShowFullscreen(_screenWpx, _screenHpx, toolbarOnLeft: _side == SidebarSide.Left);
     }
 
     /// <summary>退出批注模式：关闭画布并恢复面板。</summary>

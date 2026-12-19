@@ -3,11 +3,10 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Diagnostics;
-using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
 using Windows.Storage.Streams;
 using Windows.UI;
@@ -26,7 +25,6 @@ public sealed partial class SettingsWindow : Window
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
 
-    private static readonly SolidColorBrush SelectedBackground = new();
     private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
 
     /// <summary>当前打开的设置窗口：只允许存在一个，重复打开时激活已有窗口。</summary>
@@ -53,21 +51,12 @@ public sealed partial class SettingsWindow : Window
         window.Activate();
     }
 
-    private Button? _selectedNav;       // 当前选中的导航按钮（用于切换选中态底色）
-    private Border? _selectedAccent;    // 当前选中按钮的强调色竖条
     private bool _loadingSettings;      // 加载设置中，屏蔽 Checked 回调以避免误触保存
     private bool _loadingAppearance;    // 加载外观设置中，屏蔽主题控件的 SelectionChanged
+    private bool _loadingSidebar;       // 加载侧边栏设置中，屏蔽显示方式等回调
 
     private ColorPicker? _accentPicker;
     private Flyout? _accentFlyout;
-
-    // 侧边栏收起状态与两个分组的展开状态
-    private bool _collapsed;
-    private bool _sidebarBusy;          // 动画进行中，阻止重复触发收起/展开
-    private bool _generalExpanded = true;
-    private bool _mainUiExpanded = true;
-    private bool _toolsExpanded = true;
-    private bool _integrationsExpanded = true;
 
     // 版本号连点解锁调试页：7 次点击，间隔超过 1.5 秒重新计数
     private int _versionTapCount;
@@ -81,25 +70,25 @@ public sealed partial class SettingsWindow : Window
     private string _homeGreeting = string.Empty;
     private int _greetingIndex;
 
-    private static readonly Thickness IconMarginExpanded = new(7, 0, 0, 0);
-    private static readonly Thickness IconMarginCollapsed = new(6.5, 0, 0, 0);
-    private static readonly Thickness NavPadding = new(8, 0, 8, 0);
-    private static readonly Thickness NavPaddingCollapsed = new(0);
-    private static readonly Thickness HeaderMarginExpanded = new(10, 2, 0, 12);
-    private static readonly Thickness HeaderMarginCollapsed = new(4, 2, 0, 12);
-
     public SettingsWindow()
     {
         InitializeComponent();
         App.ApplyWindowIcon(AppWindow);
 
+        // 拖动排序期间由固定容器捕获指针，移动列表行不会触发捕获丢失
+        SidebarItemsPanel.PointerMoved += OnSidebarItemDragMoved;
+        SidebarItemsPanel.PointerReleased += OnSidebarItemDragReleased;
+        SidebarItemsPanel.PointerCaptureLost += OnSidebarItemDragCaptureLost;
+
         // 接入统一主题：明暗与强调色由 AppTheme 统一下发，窗口根元素跟随切换
         AppTheme.Apply(Root);
         AppTheme.Changed += OnAppThemeChanged;
+        AppSettings.WindowMaterialChanged += OnWindowMaterialChanged;
         Closed += (_, _) =>
         {
             _greetingTimer.Stop();
             AppTheme.Changed -= OnAppThemeChanged;
+            AppSettings.WindowMaterialChanged -= OnWindowMaterialChanged;
             AppTheme.Unapply(Root);
         };
         _greetingTimer.Tick += OnGreetingTick;
@@ -108,6 +97,8 @@ public sealed partial class SettingsWindow : Window
         // 必须先开启内容延伸，之后才能调整标题栏按键配色与高度
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        // 窗口材质：云母 / 亚克力，由设置页选择并即时切换
+        AppTheme.ApplyWindowMaterial(this);
         OnAppThemeChanged(null, EventArgs.Empty);
 
         // 居中显示（保持默认可调/可最大化，确保“最大化/还原”可用）
@@ -126,26 +117,26 @@ public sealed partial class SettingsWindow : Window
         if (AppSettings.OpenHomeByDefault)
         {
             ShowPage("home");
-            SelectNav(NavHome, FindAccentBorder(NavHome));
+            NavView.SelectedItem = NavHome;
         }
         else
         {
-            SelectNav(NavAbout, AboutAccent);
+            ShowPage("about");
+            NavView.SelectedItem = NavAbout;
         }
-
-        // 二级条目在 XAML 中按顺序排列，这里统一补齐 Tag（与导航顺序一一对应）
-        AssignNavTags(GeneralChildren, "basic", "storage", "security", "music", "shortcuts");
-        AssignNavTags(MainUiChildren, "sidebar", "appearance", "window");
-        AssignNavTags(ToolsChildren, "annotation", "lightboard", "timer", "quicklaunch");
 
         // 调试页默认隐藏，解锁且启用后才出现在侧边栏
         NavDebug.Visibility = (AppSettings.DebugUnlocked && AppSettings.DebugEnabled)
             ? Visibility.Visible
             : Visibility.Collapsed;
+        ApplyNavPaneState(open: true);
         DebugEnabledSwitch.IsOn = AppSettings.DebugEnabled;
+        ShuffleRecommendedSettings();
+        ShuffleHomeFeatureCards();
 
         LoadCrashBehavior();
         LoadAppearanceSettings();
+        LoadSidebarSettings();
         LoadBasicSettings();
         LoadAnnotationSettings();
         LoadHomeSettings();
@@ -154,13 +145,6 @@ public sealed partial class SettingsWindow : Window
         // 手动触发事件：填充可用事件列表与自动建议
         EventListView.ItemsSource = DebugEvents.All;
         EventNameBox.ItemsSource = DebugEvents.All.Select(e => e.Name).ToList();
-    }
-
-    /// <summary>按顺序给分组内的二级导航按钮写 Tag（避免在 XAML 里逐个重复修改）。</summary>
-    private static void AssignNavTags(StackPanel panel, params string[] tags)
-    {
-        for (int i = 0; i < tags.Length && i < panel.Children.Count; i++)
-            if (panel.Children[i] is Button button) button.Tag = tags[i];
     }
 
     /// <summary>系统标题栏按键配色：透明底，前景随明暗主题；顶栏行高 48 DIP 同步加高。</summary>
@@ -188,12 +172,12 @@ public sealed partial class SettingsWindow : Window
         tb.ButtonPressedForegroundColor = dark ? Colors.White : Colors.Black;
     }
 
-    /// <summary>主题或强调色变化：同步选中底色、标题栏与强调色预览。</summary>
+    /// <summary>窗口材质切换：立即重新套用系统材质。</summary>
+    private void OnWindowMaterialChanged() => AppTheme.ApplyWindowMaterial(this);
+
+    /// <summary>主题或强调色变化：同步标题栏与强调色预览。</summary>
     private void OnAppThemeChanged(object? sender, EventArgs e)
     {
-        SelectedBackground.Color = AppTheme.IsDark
-            ? Color.FromArgb(0xFF, 0x38, 0x38, 0x38)
-            : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
         ApplyTitleBarColors();
         UpdateAccentVisuals();
         UpdateHomeBannerFade();
@@ -222,7 +206,7 @@ public sealed partial class SettingsWindow : Window
         {
             // 正在调试页时切走，避免停留在已关闭的页面
             ShowPage("about");
-            SelectNav(NavAbout, AboutAccent);
+            NavView.SelectedItem = NavAbout;
         }
     }
 
@@ -381,23 +365,49 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>导航按钮点击：切换右侧内容页与选中态。</summary>
-    private void OnNavClick(object sender, RoutedEventArgs e)
+    /// <summary>导航选择变化：按菜单项 Tag 切换右侧内容页（分组项 Tag 指向组内第一页）。</summary>
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        var button = (Button)sender;
-        ShowPage(button.Tag as string ?? "blank");
-        SelectNav(button, FindAccentBorder(button));
+        if (args.SelectedItem is not NavigationViewItem item) return;
+        ShowPage(item.Tag as string ?? "blank");
     }
 
-    /// <summary>导航项内容栅格中 3px 宽的 Border 即选中态竖条。</summary>
-    private static Border? FindAccentBorder(Button button)
+    /// <summary>展开时把控件宽度设回展开长度。仅靠列宽自适应时，
+    /// NavigationView 收起后仍按展开长度占位，右侧会留出一条空白。</summary>
+    private void OnNavPaneOpening(NavigationView sender, object args)
     {
-        if (button.Content is not Grid grid) return null;
-        foreach (var child in grid.Children)
+        sender.Width = sender.OpenPaneLength;
+        ApplyNavPaneState(open: true);
+    }
+
+    /// <summary>收起后收缩为纯图标宽度。</summary>
+    private void OnNavPaneClosed(NavigationView sender, object args)
+    {
+        sender.Width = sender.CompactPaneLength;
+        ApplyNavPaneState(open: false);
+    }
+
+    /// <summary>收起态：底部“关闭软件”只留图标，同时隐藏信息徽标，避免遮住选项图标。</summary>
+    private void ApplyNavPaneState(bool open)
+    {
+        ExitText.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var item in EnumerateNavItems(NavView.MenuItems))
         {
-            if (child is Border border && border.Width == 3) return border;
+            if (item.InfoBadge is not null)
+                item.InfoBadge.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         }
-        return null;
+    }
+
+    /// <summary>递归枚举菜单项（含分组内的子项）。</summary>
+    private static IEnumerable<NavigationViewItem> EnumerateNavItems(IEnumerable<object> items)
+    {
+        foreach (var entry in items)
+        {
+            if (entry is not NavigationViewItem item) continue;
+            yield return item;
+            foreach (var child in EnumerateNavItems(item.MenuItems)) yield return child;
+        }
     }
 
     /// <summary>切换右侧内容页；未开放页面统一使用占位页。</summary>
@@ -407,12 +417,14 @@ public sealed partial class SettingsWindow : Window
         AppearancePage.Visibility = tag == "appearance" ? Visibility.Visible : Visibility.Collapsed;
         SidebarPage.Visibility = tag == "sidebar" ? Visibility.Visible : Visibility.Collapsed;
         BasicPage.Visibility = tag == "basic" ? Visibility.Visible : Visibility.Collapsed;
+        LocationPage.Visibility = tag == "location" ? Visibility.Visible : Visibility.Collapsed;
         StoragePage.Visibility = tag == "storage" ? Visibility.Visible : Visibility.Collapsed;
         ShortcutsPage.Visibility = tag == "shortcuts" ? Visibility.Visible : Visibility.Collapsed;
         AnnotationPage.Visibility = tag == "annotation" ? Visibility.Visible : Visibility.Collapsed;
         DebugPage.Visibility = tag == "debug" ? Visibility.Visible : Visibility.Collapsed;
         HomePage.Visibility = tag == "home" ? Visibility.Visible : Visibility.Collapsed;
-        PlaceholderPage.Visibility = tag is "security" or "music" or "window" or "lightboard"
+        LightBoardPage.Visibility = tag == "lightboard" ? Visibility.Visible : Visibility.Collapsed;
+        PlaceholderPage.Visibility = tag is "security" or "music"
             or "timer" or "quicklaunch" or "secrandom" or "classisland" or "actions"
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -427,246 +439,6 @@ public sealed partial class SettingsWindow : Window
         {
             StopGreetingTyping();
         }
-    }
-
-    /// <summary>选中态：卡片色底 + 左侧强调色竖条（两者颜色均由统一主题服务提供）。</summary>
-    private void SelectNav(Button button, Border? accent)
-    {
-        if (_selectedNav is not null) _selectedNav.Background = TransparentBrush;
-        if (_selectedAccent is not null) _selectedAccent.Background = TransparentBrush;
-
-        _selectedNav = button;
-        _selectedAccent = accent;
-        button.Background = SelectedBackground;
-        if (accent is not null) accent.Background = AppTheme.AccentBrush;
-    }
-
-    private void OnGeneralGroupClick(object sender, RoutedEventArgs e)
-        => NavigateGroup(NavGeneral, GeneralAccent, GeneralChildren, () => _generalExpanded = true);
-
-    private void OnMainUiGroupClick(object sender, RoutedEventArgs e)
-        => NavigateGroup(NavMainUi, MainUiAccent, MainUiChildren, () => _mainUiExpanded = true);
-
-    private void OnToolsGroupClick(object sender, RoutedEventArgs e)
-        => NavigateGroup(NavTools, ToolsAccent, ToolsChildren, () => _toolsExpanded = true);
-
-    private void OnIntegrationsGroupClick(object sender, RoutedEventArgs e)
-        => NavigateGroup(NavIntegrations, IntegrationsAccent, IntegrationsChildren, () => _integrationsExpanded = true);
-
-    /// <summary>点击一级菜单：展开该组并跳到第一个二级页面。
-    /// 侧边栏收起时二级项不可见，改为高亮一级项本身，保证缩放状态下点击同样能跳转。</summary>
-    private void NavigateGroup(Button parent, Border accent, StackPanel children, Action expand)
-    {
-        expand();
-        ApplyGroupState();
-        if (children.Children.Count == 0 || children.Children[0] is not Button first) return;
-
-        ShowPage(first.Tag as string ?? "blank");
-        if (_collapsed) SelectNav(parent, accent);
-        else SelectNav(first, FindAccentBorder(first));
-    }
-
-    /// <summary>分组右侧箭头：只负责展开/收起，不跳转（箭头与导航按钮是并列控件）。</summary>
-    private void OnGeneralChevronClick(object sender, RoutedEventArgs e)
-    {
-        if (_collapsed || _sidebarBusy) return;
-        _generalExpanded = !_generalExpanded;
-        ApplyGroupState();
-    }
-
-    private void OnMainUiChevronClick(object sender, RoutedEventArgs e)
-    {
-        if (_collapsed || _sidebarBusy) return;
-        _mainUiExpanded = !_mainUiExpanded;
-        ApplyGroupState();
-    }
-
-    private void OnToolsChevronClick(object sender, RoutedEventArgs e)
-    {
-        if (_collapsed || _sidebarBusy) return;
-        _toolsExpanded = !_toolsExpanded;
-        ApplyGroupState();
-    }
-
-    private void OnIntegrationsChevronClick(object sender, RoutedEventArgs e)
-    {
-        if (_collapsed || _sidebarBusy) return;
-        _integrationsExpanded = !_integrationsExpanded;
-        ApplyGroupState();
-    }
-
-    /// <summary>子菜单可见性与分组箭头（无动画，供展开/收起分组时调用）。</summary>
-    private void ApplyGroupState()
-    {
-        GeneralChildren.Visibility = !_collapsed && _generalExpanded ? Visibility.Visible : Visibility.Collapsed;
-        MainUiChildren.Visibility = !_collapsed && _mainUiExpanded ? Visibility.Visible : Visibility.Collapsed;
-        ToolsChildren.Visibility = !_collapsed && _toolsExpanded ? Visibility.Visible : Visibility.Collapsed;
-        IntegrationsChildren.Visibility = !_collapsed && _integrationsExpanded ? Visibility.Visible : Visibility.Collapsed;
-        GeneralChevronIcon.Symbol = _generalExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
-        MainUiChevronIcon.Symbol = _mainUiExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
-        ToolsChevronIcon.Symbol = _toolsExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
-        IntegrationsChevronIcon.Symbol = _integrationsExpanded ? FluentIcons.Common.Symbol.ChevronDown : FluentIcons.Common.Symbol.ChevronUp;
-    }
-
-    /// <summary>汉堡键：收起/展开侧边栏，附带宽度渐变与文字淡入淡出动画。</summary>
-    private async void OnCollapseToggleClick(object sender, RoutedEventArgs e)
-    {
-        if (_sidebarBusy) return;
-        _sidebarBusy = true;
-        _collapsed = !_collapsed;
-
-        // 动画级别为「无」：直接切换最终状态，不走渐变
-        if (AppSettings.AnimationLevel == AnimationLevel.None)
-        {
-            SidebarPanel.Width = _collapsed ? 52 : 208;
-            HeaderBar.Margin = _collapsed ? HeaderMarginCollapsed : HeaderMarginExpanded;
-            ApplyIconLayout(collapsed: _collapsed);
-            SetTextOpacity(_collapsed ? 0 : 1);
-            SetTextVisibility(_collapsed ? Visibility.Collapsed : Visibility.Visible);
-            ApplyGroupState();
-            _sidebarBusy = false;
-            return;
-        }
-
-        if (_collapsed)
-        {
-            // 先收起子菜单并淡出文字，再收缩宽度
-            GeneralChildren.Visibility = Visibility.Collapsed;
-            MainUiChildren.Visibility = Visibility.Collapsed;
-            ToolsChildren.Visibility = Visibility.Collapsed;
-            IntegrationsChildren.Visibility = Visibility.Collapsed;
-            await FadeSidebarTextAsync(0, 90);
-            SetTextVisibility(Visibility.Collapsed);
-            HeaderBar.Margin = HeaderMarginCollapsed;
-            ApplyIconLayout(collapsed: true);
-            await AnimateSidebarWidthAsync(52, 170);
-        }
-        else
-        {
-            // 先展开宽度，再恢复图标布局与文字，避免内容在过窄时被挤压
-            await AnimateSidebarWidthAsync(208, 170);
-            HeaderBar.Margin = HeaderMarginExpanded;
-            ApplyIconLayout(collapsed: false);
-            SetTextOpacity(0);
-            SetTextVisibility(Visibility.Visible);
-            ApplyGroupState();
-            await FadeSidebarTextAsync(1, 130);
-        }
-
-        _sidebarBusy = false;
-    }
-
-    /// <summary>图标边距与各导航项内边距（静态部分，不做动画）。</summary>
-    private void ApplyIconLayout(bool collapsed)
-    {
-        var iconMargin = collapsed ? IconMarginCollapsed : IconMarginExpanded;
-        AboutIcon.Margin = iconMargin;
-        HomeIcon.Margin = iconMargin;
-        GeneralIcon.Margin = iconMargin;
-        MainUiIcon.Margin = iconMargin;
-        ToolsIcon.Margin = iconMargin;
-        IntegrationsIcon.Margin = iconMargin;
-        ActionsIcon.Margin = iconMargin;
-        DebugIcon.Margin = iconMargin;
-
-        var padding = collapsed ? NavPaddingCollapsed : NavPadding;
-        NavAbout.Padding = padding;
-        NavHome.Padding = padding;
-        NavGeneral.Padding = padding;
-        NavMainUi.Padding = padding;
-        NavTools.Padding = padding;
-        NavIntegrations.Padding = padding;
-        NavActions.Padding = padding;
-        NavDebug.Padding = padding;
-        ExitButton.Padding = padding;
-        ExitIcon.Margin = collapsed ? new Thickness(11, 0, 0, 0) : new Thickness(0);
-    }
-
-    private void SetTextVisibility(Visibility visibility)
-    {
-        SettingsTitle.Visibility = visibility;
-        AboutText.Visibility = visibility;
-        HomeText.Visibility = visibility;
-        GeneralText.Visibility = visibility;
-        MainUiText.Visibility = visibility;
-        ToolsText.Visibility = visibility;
-        IntegrationsText.Visibility = visibility;
-        ActionsText.Visibility = visibility;
-        DebugText.Visibility = visibility;
-        ExitText.Visibility = visibility;
-        GeneralChevron.Visibility = visibility;
-        MainUiChevron.Visibility = visibility;
-        ToolsChevron.Visibility = visibility;
-        IntegrationsChevron.Visibility = visibility;
-    }
-
-    private void SetTextOpacity(double opacity)
-    {
-        SettingsTitle.Opacity = opacity;
-        AboutText.Opacity = opacity;
-        HomeText.Opacity = opacity;
-        GeneralText.Opacity = opacity;
-        MainUiText.Opacity = opacity;
-        ToolsText.Opacity = opacity;
-        IntegrationsText.Opacity = opacity;
-        ActionsText.Opacity = opacity;
-        DebugText.Opacity = opacity;
-        ExitText.Opacity = opacity;
-        GeneralChevron.Opacity = opacity;
-        MainUiChevron.Opacity = opacity;
-        ToolsChevron.Opacity = opacity;
-        IntegrationsChevron.Opacity = opacity;
-    }
-
-    /// <summary>侧边栏宽度渐变（Border 的 Width 可直接用 Storyboard 动画）。</summary>
-    private Task AnimateSidebarWidthAsync(double to, double ms)
-    {
-        var anim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
-        {
-            From = SidebarPanel.Width,
-            To = to,
-            Duration = TimeSpan.FromMilliseconds(ms),
-            // Width 属于影响布局的依赖动画，不开启会被静默跳过
-            EnableDependentAnimation = true,
-            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase
-            {
-                EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut
-            }
-        };
-        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(anim, SidebarPanel);
-        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, "Width");
-
-        var sb = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
-        sb.Children.Add(anim);
-        var tcs = new TaskCompletionSource();
-        sb.Completed += (_, _) => tcs.SetResult();
-        sb.Begin();
-        return tcs.Task;
-    }
-
-    /// <summary>标题/导航文字/箭头的整体淡入淡出。</summary>
-    private Task FadeSidebarTextAsync(double to, double ms)
-    {
-        var sb = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
-        foreach (var element in new UIElement[]
-        {
-            SettingsTitle, AboutText, HomeText, GeneralText, MainUiText, ToolsText,
-            IntegrationsText, ActionsText, DebugText, ExitText, GeneralChevron, MainUiChevron, ToolsChevron, IntegrationsChevron
-        })
-        {
-            var anim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
-            {
-                To = to,
-                Duration = TimeSpan.FromMilliseconds(ms)
-            };
-            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(anim, element);
-            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, "Opacity");
-            sb.Children.Add(anim);
-        }
-        var tcs = new TaskCompletionSource();
-        sb.Completed += (_, _) => tcs.SetResult();
-        sb.Begin();
-        return tcs.Task;
     }
 
     /// <summary>从 AppSettings 读取崩溃处理策略并同步到下拉框。</summary>
@@ -752,6 +524,446 @@ public sealed partial class SettingsWindow : Window
         AppSettings.Save();
     }
 
+    /// <summary>窗口材质下拉：立即切换设置窗口与侧边栏面板的系统材质。</summary>
+    private void OnWindowMaterialSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingAppearance) return;
+        AppSettings.WindowMaterial = (WindowMaterialCombo.SelectedItem as ComboBoxItem)?.Tag as string == "Acrylic"
+            ? WindowMaterialMode.Acrylic
+            : WindowMaterialMode.Mica;
+        AppSettings.Save();
+    }
+
+    /// <summary>侧边栏显示方式下拉：列表 / 手机启动器。</summary>
+    private void OnSidebarDisplayChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSidebar) return;
+        AppSettings.SidebarDisplay = (SidebarDisplayCombo.SelectedItem as ComboBoxItem)?.Tag as string == "PhoneLauncher"
+            ? SidebarDisplayMode.PhoneLauncher
+            : SidebarDisplayMode.List;
+        AppSettings.Save();
+        UpdateLauncherColumnsVisibility();
+    }
+
+    /// <summary>是否在屏幕两侧都显示侧边栏。</summary>
+    private void OnSidebarBothSidesToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSidebar) return;
+        AppSettings.SidebarBothSides = SidebarBothSidesSwitch.IsOn;
+        AppSettings.Save();
+    }
+
+    /// <summary>是否同步两侧侧边栏的垂直位置。</summary>
+    private void OnSidebarSyncVerticalToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSidebar) return;
+        AppSettings.SidebarSyncVerticalPositions = SidebarSyncVerticalSwitch.IsOn;
+        AppSettings.Save();
+        AppSettings.NotifySidebarVerticalPositionChanged();
+    }
+
+    /// <summary>手机启动器每行图标数。</summary>
+    private void OnLauncherColumnsChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSidebar) return;
+        AppSettings.SidebarLauncherColumns = LauncherColumnsCombo.SelectedIndex + 1;
+        AppSettings.Save();
+    }
+
+    /// <summary>恢复默认菜单项。</summary>
+    private void OnSidebarResetItemsClick(object sender, RoutedEventArgs e)
+    {
+        AppSettings.ResetSidebarMenuItems();
+        AppSettings.Save();
+        RebuildSidebarItemRows();
+    }
+
+    /// <summary>按当前设置初始化侧边栏页控件。</summary>
+    private void LoadSidebarSettings()
+    {
+        _loadingSidebar = true;
+        SidebarDisplayCombo.SelectedIndex = AppSettings.SidebarDisplay == SidebarDisplayMode.PhoneLauncher ? 1 : 0;
+        SidebarBothSidesSwitch.IsOn = AppSettings.SidebarBothSides;
+        SidebarSyncVerticalSwitch.IsOn = AppSettings.SidebarSyncVerticalPositions;
+        LauncherColumnsCombo.SelectedIndex = Math.Clamp(AppSettings.SidebarLauncherColumns, 1, 6) - 1;
+        _loadingSidebar = false;
+        UpdateLauncherColumnsVisibility();
+        RebuildSidebarItemRows();
+    }
+
+    /// <summary>「每行图标数」只对手机启动器样式有意义，列表模式下隐藏。</summary>
+    private void UpdateLauncherColumnsVisibility()
+    {
+        if (LauncherColumnsCard is null) return;
+        LauncherColumnsCard.Visibility = AppSettings.SidebarDisplay == SidebarDisplayMode.PhoneLauncher
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private const double SidebarItemRowHeight = 36;
+    private const double SidebarItemRowGap = 2;
+
+    // 拖动排序过程中的临时顺序与当前所在位置（null 表示未在拖动）
+    private List<string>? _sidebarDragOrder;
+    private int _sidebarDragIndex = -1;
+
+    /// <summary>重建菜单项列表：拖拽手柄 + 图标 + 名称 + 重命名 / 删除。</summary>
+    private void RebuildSidebarItemRows()
+    {
+        if (SidebarItemsPanel is null) return;
+        SidebarItemsPanel.Children.Clear();
+        _sidebarDragOrder = null;
+        _sidebarDragIndex = -1;
+
+        var ids = AppSettings.SidebarMenuItems.ToList();
+        if (ids.Count == 0)
+        {
+            SidebarItemsPanel.Children.Add(new TextBlock
+            {
+                Text = "菜单中还没有功能，点击下方「添加新选项」从功能库中添加。",
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+
+        for (int i = 0; i < ids.Count; i++)
+        {
+            SidebarItemsPanel.Children.Add(BuildSidebarItemRow(ids[i], i));
+        }
+    }
+
+    /// <summary>一行菜单项：左侧拖拽手柄，右侧重命名与删除图标。</summary>
+    private Grid BuildSidebarItemRow(string id, int index)
+    {
+        var grid = new Grid { ColumnSpacing = 6, Height = SidebarItemRowHeight };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        // 拖拽手柄：按住并上下拖动即可调整顺序
+        var handle = new Border
+        {
+            Width = 26,
+            Background = TransparentBrush,
+            Opacity = 0.6,
+            Child = new FluentIcons.WinUI.SymbolIcon
+            {
+                IconVariant = FluentIcons.Common.IconVariant.Regular,
+                Symbol = FluentIcons.Common.Symbol.ReOrderDotsVertical,
+                FontSize = 14,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        ToolTipService.SetToolTip(handle, "拖动调整顺序");
+        handle.PointerPressed += (_, e) => BeginSidebarItemDrag(index, e);
+
+        var icon = new FluentIcons.WinUI.SymbolIcon
+        {
+            IconVariant = FluentIcons.Common.IconVariant.Regular,
+            Symbol = Enum.Parse<FluentIcons.Common.Symbol>(SidebarItemIds.GetIcon(id)),
+            FontSize = 16,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(icon, 1);
+
+        var title = new TextBlock
+        {
+            Text = AppSettings.GetSidebarMenuTitle(id),
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Grid.SetColumn(title, 2);
+
+        var rename = CreateRowIconButton("Edit", "重命名", () => _ = RenameSidebarItemAsync(id));
+        Grid.SetColumn(rename, 3);
+
+        var remove = CreateRowIconButton(
+            "Delete", "删除", () => RemoveSidebarItem(id),
+            new SolidColorBrush(Color.FromArgb(0xFF, 0xC4, 0x2B, 0x1C)));
+        Grid.SetColumn(remove, 4);
+
+        grid.Children.Add(handle);
+        grid.Children.Add(icon);
+        grid.Children.Add(title);
+        grid.Children.Add(rename);
+        grid.Children.Add(remove);
+        return grid;
+    }
+
+    /// <summary>行内只显示图标的操作按钮。</summary>
+    private static Button CreateRowIconButton(string symbol, string tooltip, Action onClick, Brush? foreground = null)
+    {
+        var icon = new FluentIcons.WinUI.SymbolIcon
+        {
+            IconVariant = FluentIcons.Common.IconVariant.Regular,
+            Symbol = Enum.Parse<FluentIcons.Common.Symbol>(symbol),
+            FontSize = 14,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (foreground is not null) icon.Foreground = foreground;
+
+        var button = new Button
+        {
+            Width = 28,
+            Height = 28,
+            Padding = new Thickness(0),
+            Background = TransparentBrush,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(4),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = icon
+        };
+        ToolTipService.SetToolTip(button, tooltip);
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    /// <summary>按下拖拽手柄：记录起始顺序，并由列表容器捕获指针。</summary>
+    private void BeginSidebarItemDrag(int index, PointerRoutedEventArgs e)
+    {
+        _sidebarDragOrder = AppSettings.SidebarMenuItems.ToList();
+        _sidebarDragIndex = index;
+        SidebarItemsPanel.CapturePointer(e.Pointer);
+        e.Handled = true;
+    }
+
+    /// <summary>拖动过程中按指针位置直接调换行，松手前就能看到结果。</summary>
+    private void OnSidebarItemDragMoved(object sender, PointerRoutedEventArgs e)
+    {
+        var order = _sidebarDragOrder;
+        if (order is null || _sidebarDragIndex < 0) return;
+        double pitch = SidebarItemRowHeight + SidebarItemRowGap;
+        double y = e.GetCurrentPoint(SidebarItemsPanel).Position.Y;
+        int target = (int)Math.Round((y - SidebarItemRowHeight / 2) / pitch);
+        target = Math.Clamp(target, 0, order.Count - 1);
+        if (target == _sidebarDragIndex) return;
+
+        int index = _sidebarDragIndex;
+        var child = SidebarItemsPanel.Children[index];
+        SidebarItemsPanel.Children.RemoveAt(index);
+        SidebarItemsPanel.Children.Insert(target, child);
+
+        string id = order[index];
+        order.RemoveAt(index);
+        order.Insert(target, id);
+        _sidebarDragIndex = target;
+    }
+
+    /// <summary>松手：把拖动后的顺序写入设置。</summary>
+    private void OnSidebarItemDragReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (_sidebarDragOrder is null) return;
+        var order = _sidebarDragOrder;
+        _sidebarDragOrder = null;
+        _sidebarDragIndex = -1;
+        (sender as UIElement)?.ReleasePointerCapture(e.Pointer);
+
+        AppSettings.SetSidebarMenuItems(order);
+        AppSettings.Save();
+        RebuildSidebarItemRows();
+    }
+
+    /// <summary>指针捕获丢失：放弃本次拖动并还原列表。</summary>
+    private void OnSidebarItemDragCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        if (_sidebarDragOrder is null) return;
+        _sidebarDragOrder = null;
+        _sidebarDragIndex = -1;
+        RebuildSidebarItemRows();
+    }
+
+    /// <summary>删除菜单项（直接从列表移除，需要时再从功能库加回）。</summary>
+    private void RemoveSidebarItem(string id)
+    {
+        var ids = AppSettings.SidebarMenuItems.Where(x => x != id).ToList();
+        AppSettings.SetSidebarMenuItems(ids);
+        AppSettings.Save();
+        RebuildSidebarItemRows();
+    }
+
+    /// <summary>把菜单项添加到列表末尾。</summary>
+    private void AddSidebarItem(string id)
+    {
+        if (AppSettings.SidebarMenuItems.Contains(id)) return;
+        AppSettings.SetSidebarMenuItems(AppSettings.SidebarMenuItems.Append(id));
+        AppSettings.Save();
+        RebuildSidebarItemRows();
+    }
+
+    /// <summary>「添加新选项」：打开功能库对话框挑选功能。</summary>
+    private async void OnSidebarAddItemClick(object sender, RoutedEventArgs e)
+        => await ShowFeatureLibraryDialogAsync();
+
+    /// <summary>功能库对话框：图标 + 标题 + 说明的卡片网格，选中后点「添加」加入菜单。</summary>
+    private async Task ShowFeatureLibraryDialogAsync()
+    {
+        var available = SidebarItemIds.All.Where(x => !AppSettings.SidebarMenuItems.Contains(x)).ToList();
+        if (available.Count == 0)
+        {
+            await new ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = "功能库",
+                Content = "所有功能都已加入菜单。",
+                CloseButtonText = "关闭"
+            }.ShowAsync();
+            return;
+        }
+
+        var normalStroke = new SolidColorBrush(AppTheme.IsDark
+            ? Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)
+            : Color.FromArgb(0x18, 0x00, 0x00, 0x00));
+
+        const int columns = 3;
+        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
+        for (int c = 0; c < columns; c++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+        for (int r = 0; r < (available.Count + columns - 1) / columns; r++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        var cards = new List<(string Id, Button Card)>();
+        for (int i = 0; i < available.Count; i++)
+        {
+            var card = CreateFeatureLibraryCard(available[i], normalStroke);
+            cards.Add((available[i], card));
+            Grid.SetColumn(card, i % columns);
+            Grid.SetRow(card, i / columns);
+            grid.Children.Add(card);
+        }
+
+        var body = new StackPanel { Spacing = 12 };
+        body.Children.Add(new ScrollViewer
+        {
+            MaxHeight = 320,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = grid
+        });
+        body.Children.Add(new TextBlock
+        {
+            Text = "选择要添加的功能，添加后会出现在菜单列表末尾。",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.7
+        });
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "功能库",
+            Content = body,
+            PrimaryButtonText = "添加",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false
+        };
+        dialog.Resources["ContentDialogMaxWidth"] = 760d;
+
+        string? selected = null;
+        foreach (var (id, card) in cards)
+        {
+            card.Click += (_, _) =>
+            {
+                selected = id;
+                foreach (var (otherId, other) in cards)
+                {
+                    other.BorderBrush = otherId == id ? AppTheme.AccentBrush : normalStroke;
+                }
+                dialog.IsPrimaryButtonEnabled = true;
+            };
+        }
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary && selected is not null) AddSidebarItem(selected);
+    }
+
+    /// <summary>功能库中的一张功能卡片（图标 + 标题 + 说明）。</summary>
+    private static Button CreateFeatureLibraryCard(string id, Brush stroke)
+    {
+        var content = new Grid { ColumnSpacing = 10 };
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var icon = new FluentIcons.WinUI.SymbolIcon
+        {
+            IconVariant = FluentIcons.Common.IconVariant.Regular,
+            Symbol = Enum.Parse<FluentIcons.Common.Symbol>(SidebarItemIds.GetIcon(id)),
+            FontSize = 18,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 2, 0, 0)
+        };
+
+        var texts = new StackPanel { Spacing = 2 };
+        texts.Children.Add(new TextBlock
+        {
+            Text = SidebarItemIds.GetTitle(id),
+            FontSize = 13,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        });
+        texts.Children.Add(new TextBlock
+        {
+            Text = SidebarItemIds.GetDescription(id),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.7
+        });
+        Grid.SetColumn(texts, 1);
+
+        content.Children.Add(icon);
+        content.Children.Add(texts);
+
+        return new Button
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Top,
+            Padding = new Thickness(10, 8, 10, 8),
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+            BorderBrush = stroke,
+            Background = new SolidColorBrush(Colors.Transparent),
+            Content = content
+        };
+    }
+
+    /// <summary>重命名菜单项（留空或选择「恢复默认」则清除自定义名称）。</summary>
+    private async Task RenameSidebarItemAsync(string id)
+    {
+        var box = new TextBox
+        {
+            Text = AppSettings.GetSidebarMenuTitle(id),
+            PlaceholderText = SidebarItemIds.GetTitle(id)
+        };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "重命名菜单项",
+            Content = box,
+            PrimaryButtonText = "保存",
+            SecondaryButtonText = "恢复默认",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary
+        };
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary) AppSettings.SetSidebarMenuTitle(id, box.Text);
+        else if (result == ContentDialogResult.Secondary) AppSettings.SetSidebarMenuTitle(id, null);
+        else return;
+
+        AppSettings.Save();
+        RebuildSidebarItemRows();
+    }
+
     private void OnInteractionModeChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingSettings) return;
@@ -829,6 +1041,7 @@ public sealed partial class SettingsWindow : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
         BarVerticalDragSwitch.IsOn = AppSettings.BarVerticalDragEnabled;
+        WindowMaterialCombo.SelectedIndex = AppSettings.WindowMaterial == WindowMaterialMode.Acrylic ? 1 : 0;
         _loadingAppearance = false;
         UpdateAccentVisuals();
     }
@@ -1617,34 +1830,59 @@ public sealed partial class SettingsWindow : Window
     /// <summary>功能卡：整卡点击跳到对应设置页，并同步侧边栏选中态。</summary>
     private void OnHomeFeatureCardClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button) return;
+        if (sender is Button { Tag: string tag }) NavigateToPage(tag);
+    }
 
-        switch (button.Tag as string)
+    /// <summary>推荐设置条目：整行点击跳到对应设置页。</summary>
+    private void OnHomeSettingRowClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tag }) NavigateToPage(tag);
+    }
+
+    /// <summary>推荐设置每次打开窗口随机抽取三条展示，其余收起。</summary>
+    private void ShuffleRecommendedSettings()
+    {
+        var buttons = HomeRecommendedList.Children.OfType<Button>().ToList();
+        if (buttons.Count <= 3) return;
+
+        foreach (var button in buttons) button.Visibility = Visibility.Visible;
+        foreach (var button in buttons.OrderBy(_ => Random.Shared.Next()).Skip(3))
         {
-            case "appearance":
-                _mainUiExpanded = true;
-                ApplyGroupState();
-                ShowPage("appearance");
-                SelectNav(_collapsed ? NavMainUi : NavAppearance,
-                    _collapsed ? MainUiAccent : FindAccentBorder(NavAppearance));
-                break;
-
-            case "storage":
-                _generalExpanded = true;
-                ApplyGroupState();
-                ShowPage("storage");
-                SelectNav(_collapsed ? NavGeneral : NavStorage,
-                    _collapsed ? GeneralAccent : FindAccentBorder(NavStorage));
-                break;
-
-            case "annotation":
-                _toolsExpanded = true;
-                ApplyGroupState();
-                ShowPage("annotation");
-                SelectNav(_collapsed ? NavTools : NavAnnotation,
-                    _collapsed ? ToolsAccent : FindAccentBorder(NavAnnotation));
-                break;
+            button.Visibility = Visibility.Collapsed;
         }
+    }
+
+    /// <summary>「当前版本的功能」同样随机抽取三张卡片，并重排到第一行的三列。</summary>
+    private void ShuffleHomeFeatureCards()
+    {
+        var cards = HomeFeatureCardGrid.Children.OfType<Button>().ToList();
+        if (cards.Count <= 3) return;
+
+        var chosen = cards.OrderBy(_ => Random.Shared.Next()).Take(3).ToList();
+        foreach (var card in cards)
+        {
+            bool visible = chosen.Contains(card);
+            card.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (!visible) continue;
+
+            int column = chosen.IndexOf(card);
+            Grid.SetRow(card, 0);
+            Grid.SetColumn(card, column);
+        }
+    }
+
+    /// <summary>按导航 Tag 跳转：优先命中二级项，展开所在分组并同步左侧选中态。</summary>
+    private void NavigateToPage(string tag)
+    {
+        var items = EnumerateNavItems(NavView.MenuItems);
+        var target = items.FirstOrDefault(item => item.Tag as string == tag && item.MenuItems.Count == 0)
+                     ?? items.FirstOrDefault(item => item.Tag as string == tag);
+
+        ShowPage(tag);
+        if (target is null) return;
+
+        if (target.Parent is NavigationViewItem parent) parent.IsExpanded = true;
+        NavView.SelectedItem = target;
     }
 
     /// <summary>“打开设置时默认打开此页”：持久化到 settings.json，下次打开设置窗口时生效。</summary>

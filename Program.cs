@@ -11,7 +11,7 @@ public static class Program
 {
     /// <summary>初始化 COM Wrappers、设置同步上下文并启动 XAML Application。</summary>
     [STAThread]
-    public static int Main(string[] args)
+    public static int Main()
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
 

@@ -1,18 +1,9 @@
-name: ClassDock AutoBuild
+name: ClassDock Nightly
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      channel:
-        description: '发布通道（仅 DP / Pre-Release 由 CI 产出）'
-        type: choice
-        required: false
-        default: dp
-        options:
-          - dp
-          - pre-release
 
 permissions:
   contents: write
@@ -23,11 +14,8 @@ env:
   PLATFORM: x64
 
 jobs:
-  AutoBuild:
+  Nightly:
     runs-on: windows-latest
-    env:
-      # 手动触发时带上通道输入；push 触发时为空，改从提交信息里解析。
-      CHANNEL_INPUT: ${{ inputs.channel || '' }}
 
     steps:
       - name: Checkout
@@ -40,9 +28,8 @@ jobs:
 
       # 版本号只从 Directory.Build.props 经 MSBuild 求值读取；
       # 变体名只从 Packaging/Variants.props 读取，workflow 不另写一份。
-      # 通道的显示名与 prerelease 只从 Packaging/Channels.props 读取；
-      # 通道只影响 Release 说明与 prerelease 标记，不进入 tag、包名或目录名。
-      - name: Resolve version, variants and channel
+      # 统一发布为 Nightly，不再区分通道。
+      - name: Resolve version and variants
         shell: pwsh
         run: |
           $version = dotnet msbuild ClassDock.csproj -getProperty:Version -p:Platform=$env:PLATFORM -nologo |
@@ -58,56 +45,9 @@ jobs:
           $full = Read-VariantProp 'VariantFrameworkDependentName'
           $self = Read-VariantProp 'VariantSelfContainedName'
 
-          # 通道优先级：手动触发的输入 > 提交信息里的 [channel: xxx] 标记 > DP。
-          # 通道只用于 Release 说明与 prerelease 标记，不影响 tag、包名和目录名。
-          $channelKey = $null
-          $channelSource = $null
-          if ($env:CHANNEL_INPUT) {
-            $channelKey = $env:CHANNEL_INPUT.Trim().ToLowerInvariant()
-            $channelSource = '手动触发输入'
-          } else {
-            # git log 输出可能是多行数组；对数组使用 -match 不会填充 $Matches，
-            # 先拼成单个字符串，避免 $Matches[1] 为 $null。
-            $commitMessage = (git log -1 --pretty=%B) -join "`n"
-            $Matches = $null
-            if ($commitMessage -match '\[channel:\s*([A-Za-z0-9._-]+)\s*\]') {
-              $channelKey = $Matches[1].ToLowerInvariant()
-              $channelSource = '提交信息标记'
-            } else {
-              $channelKey = 'dp'
-              $channelSource = '默认（提交信息无标记）'
-            }
-          }
-
-          # CI 只接受 Channels.props 里 CiProducible=true 的通道（dp / pre-release）。
-          # official / beta 由人工发布，标记无效时一律 warning 并回落 dp，不产出正式版。
-          $node = Select-Xml -Path Packaging\Channels.props -XPath "//ReleaseChannel[@Include='$channelKey']" |
-            Select-Object -First 1
-          if ($node -and $node.Node.GetAttribute('CiProducible') -eq 'true') {
-            $channel = $node.Node
-          } else {
-            if ($node) {
-              Write-Warning "通道 '$channelKey' 不由 CI 产出（CiProducible=false），回落到 dp"
-              $channelSource = '默认（通道不可由 CI 产出）'
-            } else {
-              Write-Warning "通道 '$channelKey' 不在 Packaging/Channels.props 中，回落到 dp"
-              $channelSource = '默认（通道无效）'
-            }
-            $channelKey = 'dp'
-            $channel = (Select-Xml -Path Packaging\Channels.props -XPath "//ReleaseChannel[@Include='dp']" |
-              Select-Object -First 1).Node
-            if (-not $channel) { throw "Packaging/Channels.props 没有通道 dp" }
-          }
-          $channelName = $channel.GetAttribute('DisplayName').Trim()
-          $channelPrerelease = $channel.GetAttribute('Prerelease').Trim().ToLowerInvariant()
-
           "VERSION=$version" >> $env:GITHUB_ENV
           "VARIANT_FULL=$full" >> $env:GITHUB_ENV
           "VARIANT_SELF_CONTAINED=$self" >> $env:GITHUB_ENV
-          "CHANNEL_KEY=$channelKey" >> $env:GITHUB_ENV
-          "CHANNEL_NAME=$channelName" >> $env:GITHUB_ENV
-          "CHANNEL_SOURCE=$channelSource" >> $env:GITHUB_ENV
-          "CHANNEL_PRERELEASE=$channelPrerelease" >> $env:GITHUB_ENV
           $now = [DateTime]::UtcNow
           "BUILD_TIME=$($now.ToString('yyyy-MM-dd HH:mm:ss')) UTC" >> $env:GITHUB_ENV
           # 只用于 zip 文件名，保证字典序即时间序；不进入 Version / 目录名 / artifact 名。
@@ -115,7 +55,7 @@ jobs:
 
           Write-Host "版本：$version"
           Write-Host "变体：$full / $self"
-          Write-Host "通道：$channelName（$channelKey，来源=$channelSource，prerelease=$channelPrerelease）"
+          Write-Host "发布标记：Nightly"
 
       # 启动器若启用 PublishAot，下面步骤会真实执行 AOT 编译；工具链缺失则构建红灯，不会假绿。
       - name: Report launcher publish mode
@@ -269,33 +209,27 @@ jobs:
           git log -1 --pretty=%B >> $env:GITHUB_ENV
           echo "EOF" >> $env:GITHUB_ENV
 
-      - name: Publish AutoBuild release
+      - name: Publish Nightly release
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'AutoBuild'
+          $tag = 'Nightly'
           $zipFull = "artifacts\ClassDock-$env:VERSION-$env:VARIANT_FULL-$env:BUILD_STAMP.zip"
           $zipSelf = "artifacts\ClassDock-$env:VERSION-$env:VARIANT_SELF_CONTAINED-$env:BUILD_STAMP.zip"
           foreach ($f in @($zipFull, $zipSelf)) {
             if (-not (Test-Path $f)) { throw "缺少附件：$f" }
           }
 
-          # 版本警告按通道区分：DP 开发者版 / Pre-Release 预发布版。
-          $warning = if ($env:CHANNEL_KEY -eq 'pre-release') {
-            '这是自动构建的预发布版本，大多数功能已完善仅做细微调整，但请不要停留在此版本中。在发布正式版本后，请立即升级到正式版。'
-          } else {
-            '这是自动构建的开发者版本，可能会存在许多功能尚未完成，若非测试仅作尝鲜请下载Beta频道版本'
-          }
+          $warning = '这是自动构建的 Nightly 版本，可能会存在许多功能尚未完成，仅用于测试与尝鲜；稳定使用请下载正式版本。'
 
           # 用单引号 here-string 保持 Markdown 反引号原样，再替换占位符。
           $body = @'
           > [!CAUTION]
-          > {{CHANNEL_WARNING}}
+          > {{RELEASE_WARNING}}
 
-          通道：{{CHANNEL_NAME}}
-          通道来源：{{CHANNEL_SOURCE}}
+          构建类型：Nightly
           构建时间：{{BUILD_TIME}}
           版本：{{VERSION}}
 
@@ -310,22 +244,20 @@ jobs:
           解压后目录结构：根目录 `ClassDock.exe`（启动器）+ `App-{{VERSION}}` 目录（主程序与运行库）；`data` 目录在首次运行时自动创建，不在压缩包内。
           '@
           $body = $body.Replace('{{VERSION}}', $env:VERSION)
-          $body = $body.Replace('{{CHANNEL_WARNING}}', $warning)
-          $body = $body.Replace('{{CHANNEL_NAME}}', $env:CHANNEL_NAME)
-          $body = $body.Replace('{{CHANNEL_SOURCE}}', $env:CHANNEL_SOURCE)
+          $body = $body.Replace('{{RELEASE_WARNING}}', $warning)
           $body = $body.Replace('{{BUILD_TIME}}', $env:BUILD_TIME)
           $body = $body.Replace('{{COMMIT_MSG}}', $env:COMMIT_MSG)
           $body = $body.Replace('{{VARIANT_FULL}}', $env:VARIANT_FULL)
           $body = $body.Replace('{{VARIANT_SELF_CONTAINED}}', $env:VARIANT_SELF_CONTAINED)
 
-          $notesFile = Join-Path $env:RUNNER_TEMP 'autobuild-notes.md'
+          $notesFile = Join-Path $env:RUNNER_TEMP 'nightly-notes.md'
           $body | Out-File -FilePath $notesFile -Encoding utf8
 
           # 每次触发都清除上一次的 Release：连同 tag 与全部附件一起删除，再重新创建。
           $existing = gh release view $tag --json id -q .id 2>$null
           if ($existing) {
-            Write-Host "删除上一次的 AutoBuild Release 与 tag..."
+            Write-Host "删除上一次的 Nightly Release 与 tag..."
             gh release delete $tag --yes --cleanup-tag
           }
-          Write-Host "发布新的 AutoBuild Release..."
-          gh release create $tag $zipFull $zipSelf --title "ClassDock AutoBuild" --notes-file $notesFile --prerelease --latest=false
+          Write-Host "发布新的 Nightly Release..."
+          gh release create $tag $zipFull $zipSelf --title "ClassDock Nightly" --notes-file $notesFile --prerelease --latest=false

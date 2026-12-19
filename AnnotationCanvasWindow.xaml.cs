@@ -217,6 +217,8 @@ public sealed partial class AnnotationCanvasWindow : Window
 
     private delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
+    /// <summary>持有替换后的窗口过程委托，防止被 GC 回收后原生回调落到已释放的委托上。</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0052:Remove unread private members", Justification = "委托需在窗口存活期间保持引用")]
     private WndProcDelegate? _wndProc;
     private IntPtr _oldWndProc;
     private bool _overUiPanel;   // 指针当前是否落在右侧工具/设置面板上（面板上保留系统光标）
@@ -405,10 +407,26 @@ public sealed partial class AnnotationCanvasWindow : Window
     }
 
     /// <summary>铺满主屏（物理像素）并显示；不激活，避免打断前台内容。</summary>
-    public void ShowFullscreen(int screenWpx, int screenHpx)
+    /// <param name="toolbarOnLeft">工具栏与弹出面板是否放在屏幕左侧（从左侧侧边栏唤起时为 true）。</param>
+    public void ShowFullscreen(int screenWpx, int screenHpx, bool toolbarOnLeft = false)
     {
+        ApplyToolbarSide(toolbarOnLeft);
         AppWindow.MoveAndResize(new RectInt32(0, 0, screenWpx, screenHpx));
         AppWindow.Show(activateWindow: false);
+    }
+
+    /// <summary>按侧边栏所在侧摆放工具栏与各设置面板。</summary>
+    private void ApplyToolbarSide(bool left)
+    {
+        var alignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        var panelMargin = left ? new Thickness(80, 0, 0, 0) : new Thickness(0, 0, 80, 0);
+        foreach (var panel in new FrameworkElement[] { PenPanel, EraserPanel, ShapesPanel, ToolPanel })
+        {
+            panel.HorizontalAlignment = alignment;
+            panel.Margin = panelMargin;
+        }
+        Card.HorizontalAlignment = alignment;
+        Card.Margin = left ? new Thickness(12, 0, 0, 0) : new Thickness(0, 0, 12, 0);
     }
 
     /// <summary>设置背景快照（铺满整个窗口）。</summary>
@@ -1779,6 +1797,17 @@ public sealed partial class AnnotationCanvasWindow : Window
         UpdateEraserSizeVisuals();
     }
 
+    /// <summary>笔速橡皮的放大上限：直径最多占屏幕最短边的 50%（半径 25%）。</summary>
+    private double MaxEraserRadius
+    {
+        get
+        {
+            double scale = Root.XamlRoot?.RasterizationScale ?? 1;
+            double min = Math.Min(AppWindow.Size.Width, AppWindow.Size.Height) / scale;
+            return Math.Max(40, min * 0.25);
+        }
+    }
+
     /// <summary>刷新橡皮大小标签文字与贴图尺寸。</summary>
     private void UpdateEraserSizeVisuals()
     {
@@ -2009,48 +2038,56 @@ public sealed partial class AnnotationCanvasWindow : Window
     private ColorPicker? _colorPicker;
     private Flyout? _colorFlyout;
 
-    /// <summary>调色盘入口点击：弹出 Flyout 承载的圆环调色盘。</summary>
+    /// <summary>「更多颜色」入口：弹出 Flyout 承载的 WinUI 3 ColorPicker。</summary>
     private void OnColorWheelPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (_colorFlyout is null)
+        _colorFlyout ??= new Flyout
         {
-            var host = new Viewbox { Width = 220, Height = 220, Child = EnsureColorPicker() };
-            _colorFlyout = new Flyout
-            {
-                Placement = FlyoutPlacementMode.Top,
-                Content = host
-            };
-        }
+            Placement = FlyoutPlacementMode.Top,
+            Content = EnsureColorPicker()
+        };
         _colorFlyout.ShowAt(ColorWheelSwatch);
-        // 模板首次应用后才吃 ColorSpectrumShape，打开后再赋一次确保是圆环
-        var picker = _colorPicker!;
-        DispatcherQueue.TryEnqueue(() => picker.ColorSpectrumShape = ColorSpectrumShape.Ring);
         e.Handled = true;
     }
 
-    /// <summary>按需创建调色盘。XAML 内联 Flyout/ColorPicker 会让 XamlCompiler 静默崩溃，
-    /// 且 ColorSpectrumShape 必须在代码里赋值才生效。</summary>
+    /// <summary>按需创建标准 ColorPicker（方形光谱 + 滑杆 + 十六进制输入）。
+    /// XAML 内联 ColorPicker 会让 XamlCompiler 静默崩溃，因此在代码里创建。</summary>
     private ColorPicker EnsureColorPicker()
     {
         if (_colorPicker is not null) return _colorPicker;
 
         var picker = new ColorPicker
         {
-            Width = 384,
-            Height = 384,
+            Width = 320,
             MinWidth = 0,
-            MinHeight = 0,
             IsAlphaEnabled = false,
-            IsColorChannelTextInputVisible = false,
-            IsColorPreviewVisible = false,
-            IsColorSliderVisible = false,
-            IsHexInputVisible = false,
-            ColorSpectrumShape = ColorSpectrumShape.Ring,
+            IsColorChannelTextInputVisible = true,
+            IsColorPreviewVisible = true,
+            IsColorSliderVisible = true,
+            IsHexInputVisible = true,
+            ColorSpectrumShape = ColorSpectrumShape.Box,
             Color = _penColor
         };
         picker.ColorChanged += OnPenColorChanged;
         _colorPicker = picker;
         return picker;
+    }
+
+    /// <summary>ARGB 整数转 Color（用于读取设置里保存的笔色）。</summary>
+    private static Color FromArgbInt(int argb)
+    {
+        uint value = unchecked((uint)argb);
+        return Color.FromArgb(
+            (byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value);
+    }
+
+    /// <summary>「记忆退出前的颜色」开启时，把当前笔色记到设置里；实际落盘在窗口关闭时统一执行。</summary>
+    private static void SavePenColor(Color color)
+    {
+        if (!AppSettings.RememberPenColor) return;
+        int argb = unchecked((int)((uint)0xFF000000
+            | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B));
+        AppSettings.LastPenColorArgb = argb;
     }
 
     /// <summary>预设色块点击：按 Tag 中的十六进制色值切换画笔颜色。</summary>
@@ -2076,23 +2113,6 @@ public sealed partial class AnnotationCanvasWindow : Window
         uint value = Convert.ToUInt32(digits, 16);
         return Color.FromArgb(
             (byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value);
-    }
-
-    /// <summary>ARGB 整数转 Color（用于读取设置里保存的笔色）。</summary>
-    private static Color FromArgbInt(int argb)
-    {
-        uint value = unchecked((uint)argb);
-        return Color.FromArgb(
-            (byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value);
-    }
-
-    /// <summary>「记忆退出前的颜色」开启时，把当前笔色记到设置里；实际落盘在窗口关闭时统一执行。</summary>
-    private static void SavePenColor(Color color)
-    {
-        if (!AppSettings.RememberPenColor) return;
-        int argb = unchecked((int)((uint)0xFF000000
-            | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B));
-        AppSettings.LastPenColorArgb = argb;
     }
 
     /// <summary>色块选中态：与当前画笔颜色相同的格子显示强调边框。</summary>
@@ -2878,7 +2898,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         {
             if (!point.Properties.IsLeftButtonPressed) return;
 
-            // 笔速橡皮（实验）：移动越快半径越大，慢速缩小；平滑过渡并限制在 0.6~2.2 倍之间
+            // 笔速橡皮（实验）：移动越快半径越大，最高可放大到屏幕最短边的 25%（直径占屏幕 50%）
             if (AppSettings.SpeedEraser)
             {
                 long now = Stopwatch.GetTimestamp();
@@ -2889,9 +2909,11 @@ public sealed partial class AnnotationCanvasWindow : Window
                 if (dtMs > 0.5)
                 {
                     double speed = segment / dtMs;   // px/ms
-                    double target = Math.Clamp(
-                        _eraserRadius * (0.65 + speed * 0.5),
-                        _eraserRadius * 0.6, _eraserRadius * 2.2);
+                    // speed 越快橡皮越大，最高可到屏幕最短边的 25%（直径占屏幕 50%）
+                    double boost = Math.Clamp(speed / 6.0, 0, 1);   // 6px/ms 视为最高速
+                    double max = Math.Max(MaxEraserRadius, _eraserRadius);
+                    double target = _eraserRadius * 0.65
+                        + (max - _eraserRadius * 0.65) * Math.Pow(boost, 2);
                     session.EraseRadiusEffective += (target - session.EraseRadiusEffective) * 0.35;
                 }
             }

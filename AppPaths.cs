@@ -41,9 +41,6 @@ internal static class AppPaths
     /// <summary>程序版本号：与界面显示同源，见 <see cref="AppInfo.Version"/>。</summary>
     public static string Version => AppInfo.Version;
 
-    /// <summary>版本目录：预留存放布局、主题等非运行库资源。</summary>
-    public static string AppVersionDir => Path.Combine(Root, $"App-{Version}");
-
     /// <summary>重复调用无副作用；AppSettings 与 App 启动阶段都会调用。</summary>
     public static void Initialize() => InitializeCore();
 

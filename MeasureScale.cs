@@ -15,9 +15,6 @@ internal static class MeasureScale
     /// <summary>1 毫米对应的逻辑像素（1 逻辑英寸恒为 96 逻辑像素，与 DPI 无关）。</summary>
     public const double Mm = 96.0 / 25.4;
 
-    /// <summary>1 厘米对应的逻辑像素。</summary>
-    public const double Cm = 10 * Mm;
-
     /// <summary>厘米、5 毫米、1 毫米三档刻度长度。</summary>
     private const double CmTick = 15;
     private const double HalfCmTick = 10;

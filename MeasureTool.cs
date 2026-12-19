@@ -299,19 +299,19 @@ internal abstract class MeasureTool
         Layer.CapturePointer(e.Pointer);
     }
 
-    protected void OnClosePressed(object sender, PointerRoutedEventArgs e)
+    protected void OnClosePressed(object _, PointerRoutedEventArgs e)
     {
         e.Handled = true;
         CloseRequested?.Invoke(this);
     }
 
-    protected void OnZoomPressed(object sender, PointerRoutedEventArgs e)
+    protected void OnZoomPressed(object _, PointerRoutedEventArgs e)
     {
         e.Handled = true;
         ZoomNext();
     }
 
-    protected void OnRotatePressed(object sender, PointerRoutedEventArgs e)
+    protected void OnRotatePressed(object _, PointerRoutedEventArgs e)
     {
         e.Handled = true;
         if (IsBusy) return;
@@ -321,7 +321,7 @@ internal abstract class MeasureTool
         Layer.CapturePointer(e.Pointer);
     }
 
-    protected void OnResizePressed(object sender, PointerRoutedEventArgs e)
+    protected void OnResizePressed(object _, PointerRoutedEventArgs e)
     {
         e.Handled = true;
         if (IsBusy) return;

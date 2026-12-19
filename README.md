@@ -1,10 +1,10 @@
-![Placeholder](Assets/Banner.png)
+![Placeholder](Assets/ReadmePoster.png)
 
 # ClassDock 课畔
 
 ClassDock 是一个面向教学场景的桌面侧边栏工具集，致力于将常用教学工具整合到同一入口。它强调易用性、便捷性与自由，希望帮助教师在不打断课堂节奏的前提下，更轻松地使用教学中的常用功能，从而优化教学体验环境。
 
-## 当前版本的内容
+## 最新正式版的内容
 
 ### 0.1 PaintingTheWorld 绘世
 
@@ -87,19 +87,26 @@ ClassDock 基于 **WinUI 3 (Windows App SDK)** 构建：
 - **工作负载**：无需单独安装，WinUI 3 与 Windows App SDK 通过 NuGet 包还原
 - **平台**：仅支持 Windows x64（项目已固定 `win-x64`）
 
-### 构建
+### 本地构建
 
 > \[!NOTE]
-> 平台已在项目中固定为 `win-x64`，无需额外指定 `-p:Platform`。所有编译与打包产物都统一输出到 `bin\AnyCPU\{Configuration}`，不会再生成额外的 `bin\Debug` / `bin\Release` 根目录。
+> 平台已在项目中固定为 `win-x64`，本地构建无需额外指定 `-p:Platform`。常规编译产物统一输出到 `bin\AnyCPU\{Configuration}`，不会额外生成 `bin\Debug` / `bin\Release` 根目录。
 
-在项目目录（`ClassDock.csproj` 所在目录）执行：
+日常开发只需要快速编译时，在 `ClassDock.csproj` 所在目录执行：
 
 ```powershell
-# Debug / Release 都会同时产出启动器 + 核心，以及 full / self-contained 两个变体
+dotnet build -c Debug
+# 或
 dotnet build -c Release
 ```
 
-产物为两个互不覆盖的目录：
+普通 `dotnet build` **只编译主程序，不生成完整发布包**。需要同时组装启动器、主程序和 `full` / `self-contained` 两个变体时，执行：
+
+```powershell
+dotnet build -c Release -p:AssembleVariants=true
+```
+
+`dotnet publish -c Release` 也会自动触发变体组装。发布产物为两个互不覆盖的目录：
 
 > \[!IMPORTANT]
 > 变体名和 `SelfContained` 参数集中在 `Packaging\Variants.props`，以后要交换命名只改这一处。
@@ -119,7 +126,25 @@ ClassDock-{版本}-{变体}\
 └─ data\                  ← 首次运行生成：Config.json / logs / Backup
 ```
 
-启动器优先使用 NativeAOT（自带运行时，任何机器都能先起来）。本机 AOT 工具链（VS C++ 生成工具 + Windows SDK）不完整时，回退为 self-contained + trimming + 单文件（当前仓库即此方案，约 13 MB）；工具链补齐后把 `Launcher\ClassDock.Launcher.csproj` 里的 `PublishAot` 改回 `true` 即可。
+启动器当前采用 self-contained + trimming + 单文件发布（`PublishAot=false`）。本机具备完整的 VS C++ 生成工具与 Windows SDK 后，可将 `Launcher\ClassDock.Launcher.csproj` 中的 `PublishAot` 改为 `true`，切换为 NativeAOT。
+
+### GitHub Actions 自动构建
+
+自动构建使用 `.github/workflows/nightly.yml`，在以下情况触发：
+
+- 推送到 `main` 分支；
+- 在 Actions 页面手动运行 `ClassDock Nightly` 工作流。
+
+工作流统一发布 **Nightly**，不再根据提交信息区分 DP、Pre-Release 等上传通道，主要步骤如下：
+
+1. 在 `windows-latest` 环境安装 .NET 10 SDK。
+2. 从 `Directory.Build.props` 读取版本号，从 `Packaging\Variants.props` 读取变体名称与参数。
+3. 执行 `dotnet build ClassDock.csproj -c Release -p:Platform=x64`。CI 环境会自动启用 `AssembleVariants`，发布目录为 `bin\x64\Release\dist`。
+4. 校验启动器、`App-{版本}` 主程序目录和压缩包内容，排除 `data`、日志及构建临时文件。
+5. 上传名为 `ClassDock-{版本}-win-x64` 的 workflow artifact，保留 14 天；上传前清理旧 artifact，避免累积。
+6. 发布 `Nightly` Release：删除上一次同名 Release、tag 和附件后重新创建，始终标记为预发布且不设为最新版。
+
+两个变体分别打包为 `ClassDock-{版本}-{变体}-{构建时间戳}.zip`。Release 说明包含构建时间、版本号、提交信息、变体差异及测试版本提示。
 
 ### 运行
 
@@ -141,49 +166,11 @@ ClassDock-{版本}-{变体}\
 ### 起行前的准备 **Exploration 开拓**
 
 - [x] 0.1 PaintingTheWorld 绘世
+- [ ] 0.2 RecollectionGarden 流光忆庭
 
 ### 第一站 **Amphoreus 翁法罗斯**
 
 - [ ] v1.0 **HelloWorld! 你好,世界!**
-
-## 贡献
-
-感谢你对 ClassDock 的关注！由于本项目目前由个人利用业余时间维护，代码审阅与合并通常在**周末**集中处理，回复可能会有延迟，感谢你的理解与耐心。
-
-### 提交 Issue
-
-提交 Issue 前，建议先搜索是否已有类似问题。如果是 Bug 反馈，请尽量提供：
-
-- 操作系统版本；
-- ClassDock 版本号；
-- 复现步骤；
-- 预期行为与实际行为；
-- 相关截图或日志。
-
-如果是功能建议，可以说明使用场景、期望效果，以及是否会影响现有功能。
-
-### 代码贡献流程
-
-为了保证代码质量与项目方向的一致性，提交 Pull Request 前请遵循以下流程：
-
-1. **先沟通，后编码**：对于新功能或较大的改动，建议先提交 Issue 讨论方案。未经沟通的大型 PR 可能因架构不符而被拒绝。
-2. **Fork 与分支**：Fork 本仓库，并基于 `main` 分支创建你的特性分支（如 `feature/xxx` 或 `fix/xxx`）。
-3. **编写代码**：
-   - 保持代码风格与现有项目一致；
-   - 确保在本地通过 `dotnet build -c Release` 构建成功；
-   - 提交信息请使用清晰的描述（如 `fix: 修复橡皮擦光标显示异常`）。
-4. **提交 Pull Request**：
-   - PR 标题请简明扼要；
-   - PR 描述中请关联对应的 Issue（如 `Closes #123`），并说明改动内容与测试情况。
-5. **等待审阅**：维护者会在周末集中审阅 PR，可能会提出修改建议，请根据反馈进行迭代。
-
-### 开发准备
-
-如果你希望参与开发，需要安装以下环境：
-
-- **.NET SDK 10.0**
-- **Visual Studio 2022**（或具备 C# 开发环境的 IDE）
-- **Windows 10 1809+ / Windows 11**
 
 ## 许可证
 

@@ -27,4 +27,5 @@ artifacts/
 .idea/
 *.swp
 .trae/
+.editorconfig
 
