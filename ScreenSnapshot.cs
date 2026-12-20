@@ -4,11 +4,14 @@ using System.Runtime.InteropServices.WindowsRuntime;
 // GDI BitBlt 全屏截图，为批注画布提供背景快照。
 
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
+using Windows.Storage;
+using Windows.Storage.Pickers;
 
 namespace ClassDock;
 
 /// <summary>
-/// 屏幕快照：用 GDI BitBlt 抓一份全屏位图，供批注画布做背景。
+/// 屏幕快照：用 GDI BitBlt 抓一份全屏位图，供批注画布做背景，也可另存为 PNG。
 ///
 /// 为什么不做“真透明覆盖层”：WinUI 3 窗口的系统背景只有 DWM 材质（Acrylic/Mica），
 /// 两者都自带模糊；关掉材质后 XAML 岛会画上自己的白底，桌面完全不可见。
@@ -120,5 +123,34 @@ internal static class ScreenSnapshot
         }
         bitmap.Invalidate();
         return bitmap;
+    }
+
+    /// <summary>弹出 WinUI 3 保存对话框，把快照编码为 PNG 写盘；用户取消时返回 false。</summary>
+    public static async Task<bool> SavePngAsync(IntPtr ownerHwnd, WriteableBitmap bitmap)
+    {
+        var picker = new FileSavePicker
+        {
+            SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+            SuggestedFileName = $"截图_{DateTime.Now:yyyyMMdd_HHmmss}"
+        };
+        picker.FileTypeChoices.Add("PNG 图片", new List<string> { ".png" });
+        // 非打包应用必须显式给对话框绑定宿主窗口，否则调用会直接抛异常
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, ownerHwnd);
+
+        var file = await picker.PickSaveFileAsync();
+        if (file is null) return false;
+
+        using var stream = await file.OpenAsync(FileAccessMode.ReadWrite);
+        stream.Size = 0; // 覆盖同名旧文件时先清空，避免残留尾部数据
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+        encoder.SetPixelData(
+            BitmapPixelFormat.Bgra8,
+            BitmapAlphaMode.Ignore,
+            (uint)bitmap.PixelWidth,
+            (uint)bitmap.PixelHeight,
+            96, 96,
+            bitmap.PixelBuffer.ToArray());
+        await encoder.FlushAsync();
+        return true;
     }
 }

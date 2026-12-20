@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
 // ── BarWindow ──
 // 屏幕边缘交互白条：透明热区 + 白色胶囊握把，负责面板的开关与拖拽跟手。
@@ -91,6 +92,7 @@ public sealed partial class BarWindow : Window
             if (_panel is not null)
             {
                 _panel.AnnotationRequested -= EnterAnnotation;
+                _panel.FullScreenCaptureRequested -= CaptureFullScreen;
                 _panel.Close();
                 _panel = null;
             }
@@ -176,6 +178,7 @@ public sealed partial class BarWindow : Window
         {
             _panel = new PanelWindow { Side = _side };
             _panel.AnnotationRequested += EnterAnnotation;
+            _panel.FullScreenCaptureRequested += CaptureFullScreen;
         }
         _panel.Configure(_panelWpx, _panelHpx, _panelTopPx, _closedXpx);
     }
@@ -429,6 +432,60 @@ public sealed partial class BarWindow : Window
         _panel.AppWindow.Hide();
         if (!AppWindow.IsVisible) AppWindow.Show(activateWindow: false);
         if (ReferenceEquals(_activeBar, this)) _activeBar = null;
+    }
+
+    // ── 整屏截图 ──
+
+    /// <summary>整屏截图：先收起面板与白条避免入镜，截屏后走 Toast + 询问的统一流程。</summary>
+    private void CaptureFullScreen()
+    {
+        if (_panel is null) return;
+
+        // 截图前把自己全部藏起来，否则侧边栏会被截进画面
+        StopFocusWatch();
+        StopAnim();
+        if (ReferenceEquals(_activeBar, this)) _activeBar = null;
+        _panel.IsOpen = false;
+        _panel.AppWindow.Hide();
+        AppWindow.Hide();
+
+        // 等 DWM 重绘完再截屏
+        var delay = DispatcherQueue.CreateTimer();
+        delay.Interval = TimeSpan.FromMilliseconds(160);
+        delay.IsRepeating = false;
+        delay.Tick += async (_, _) =>
+        {
+            delay.Stop();
+            var snapshot = ScreenSnapshot.Capture();
+            // 白条先露出来，作为保存对话框的宿主窗口
+            AppWindow.Show(activateWindow: false);
+            if (snapshot is null)
+            {
+                AppLogger.Error("整屏截图失败：无法从屏幕获取位图");
+                return;
+            }
+            await CompleteCaptureAsync(snapshot);
+        };
+        delay.Start();
+    }
+
+    /// <summary>截图统一后续流程：先 Toast 提示成功，再询问保存文件还是插入轻白板。</summary>
+    private async Task CompleteCaptureAsync(WriteableBitmap snapshot)
+    {
+        AppToast.Show("截屏成功", "截图已截取完成，请选择保存文件或插入到轻白板。");
+
+        var prompt = new CapturePromptWindow();
+        var choice = await prompt.ShowAsync();
+        if (choice != CaptureChoice.SaveFile) return;
+
+        try
+        {
+            await ScreenSnapshot.SavePngAsync(_hwnd, snapshot);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Exception(ex);
+        }
     }
 
     // ── 屏幕批注会话（画布 + 同窗口内的竖排工具栏） ──

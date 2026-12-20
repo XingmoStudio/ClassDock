@@ -76,7 +76,8 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left"
                             VerticalContentAlignment="Center"
-                            Padding="16,0">
+                            Padding="16,0"
+                            Click="OnCaptureFullScreenClick">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ic:SymbolIcon IconVariant="Regular" x:Name="CaptureFullIcon" Symbol="SurfaceHub" FontSize="18" />
                                 <TextBlock

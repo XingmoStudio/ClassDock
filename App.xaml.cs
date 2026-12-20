@@ -964,6 +964,9 @@ public partial class App : Application
         // 主题服务先于任何窗口初始化，保证首个窗口即拿到正确的明暗与强调色
         AppTheme.Initialize();
 
+        // 非打包应用需要显式注册才能弹 Windows Toast
+        AppToast.Register();
+
         AppLogger.Info("应用启动");
 
         // 已存在实例且未允许多开时：弹提示并结束本实例；
