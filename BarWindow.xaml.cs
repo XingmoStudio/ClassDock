@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -93,6 +93,8 @@ public sealed partial class BarWindow : Window
             {
                 _panel.AnnotationRequested -= EnterAnnotation;
                 _panel.FullScreenCaptureRequested -= CaptureFullScreen;
+                _panel.RectCaptureRequested -= CaptureRect;
+                _panel.FreeCaptureRequested -= CaptureFree;
                 _panel.Close();
                 _panel = null;
             }
@@ -179,6 +181,8 @@ public sealed partial class BarWindow : Window
             _panel = new PanelWindow { Side = _side };
             _panel.AnnotationRequested += EnterAnnotation;
             _panel.FullScreenCaptureRequested += CaptureFullScreen;
+            _panel.RectCaptureRequested += CaptureRect;
+            _panel.FreeCaptureRequested += CaptureFree;
         }
         _panel.Configure(_panelWpx, _panelHpx, _panelTopPx, _closedXpx);
     }
@@ -434,10 +438,22 @@ public sealed partial class BarWindow : Window
         if (ReferenceEquals(_activeBar, this)) _activeBar = null;
     }
 
-    // ── 整屏截图 ──
+    // ── 屏幕截图 ──
 
-    /// <summary>整屏截图：先收起面板与白条避免入镜，截屏后走 Toast + 询问的统一流程。</summary>
-    private void CaptureFullScreen()
+    /// <summary>整屏截图：截取后走 Toast + 询问的统一流程。</summary>
+    private void CaptureFullScreen() => CaptureScreen(snapshot => _ = CompleteCaptureAsync(snapshot));
+
+    /// <summary>矩形截取：截屏后打开全屏框选画布，确认的选区再走统一流程。</summary>
+    private void CaptureRect() => CaptureScreen(snapshot => _ = CaptureRectAsync(snapshot));
+
+    /// <summary>自由截取：截屏后打开全屏套索画布，确认的选区再走统一流程。</summary>
+    private void CaptureFree() => CaptureScreen(snapshot => _ = CaptureFreeAsync(snapshot));
+
+    /// <summary>
+    /// 截图统一入口：先收起面板与白条避免入镜，等 DWM 重绘后截屏，
+    /// 再把快照交给具体截取方式处理。
+    /// </summary>
+    private void CaptureScreen(Action<WriteableBitmap> onCaptured)
     {
         if (_panel is null) return;
 
@@ -453,31 +469,65 @@ public sealed partial class BarWindow : Window
         var delay = DispatcherQueue.CreateTimer();
         delay.Interval = TimeSpan.FromMilliseconds(160);
         delay.IsRepeating = false;
-        delay.Tick += async (_, _) =>
+        delay.Tick += (_, _) =>
         {
             delay.Stop();
             var snapshot = ScreenSnapshot.Capture();
-            // 白条先露出来，作为保存对话框的宿主窗口
+            // 白条先露出来，作为后续对话框的宿主窗口
             AppWindow.Show(activateWindow: false);
             if (snapshot is null)
             {
-                AppLogger.Error("整屏截图失败：无法从屏幕获取位图");
+                AppLogger.Error("截图失败：无法从屏幕获取位图");
                 return;
             }
-            await CompleteCaptureAsync(snapshot);
+            onCaptured(snapshot);
         };
         delay.Start();
     }
 
-    /// <summary>截图统一后续流程：先 Toast 提示成功，再询问保存文件还是插入轻白板。</summary>
+    /// <summary>打开矩形框选画布；用户确认选区后继续走统一流程，放弃则什么都不做。</summary>
+    private async Task CaptureRectAsync(WriteableBitmap snapshot)
+    {
+        var canvas = new RectCaptureWindow(snapshot, exitOnLeft: _side == SidebarSide.Left);
+        var cropped = await canvas.ShowAsync();
+        if (cropped is null) return;
+
+        // 询问直接弹在框选画布上，截图定格画面作为背景保留
+        var choice = await AskSaveChoiceAsync(canvas.AskAsync);
+        canvas.Close();
+        await SaveIfNeededAsync(cropped, choice);
+    }
+
+    private async Task CaptureFreeAsync(WriteableBitmap snapshot)
+    {
+        var canvas = new FreeCaptureWindow(snapshot, exitOnLeft: _side == SidebarSide.Left);
+        var cropped = await canvas.ShowAsync();
+        if (cropped is null) return;
+
+        var choice = await AskSaveChoiceAsync(canvas.AskAsync);
+        canvas.Close();
+        await SaveIfNeededAsync(cropped, choice);
+    }
+
+    /// <summary>整屏截图：没有画布页面，用透明覆盖层承载询问对话框（桌面作为背景）。</summary>
     private async Task CompleteCaptureAsync(WriteableBitmap snapshot)
     {
-        AppToast.Show("截屏成功", "截图已截取完成，请选择保存文件或插入到轻白板。");
-
         var prompt = new CapturePromptWindow();
-        var choice = await prompt.ShowAsync();
-        if (choice != CaptureChoice.SaveFile) return;
+        var choice = await AskSaveChoiceAsync(prompt.ShowAsync);
+        await SaveIfNeededAsync(snapshot, choice);
+    }
 
+    /// <summary>先 Toast 提示截屏成功，再在指定页面询问保存还是插入轻白板。</summary>
+    private static async Task<CaptureChoice> AskSaveChoiceAsync(Func<Task<CaptureChoice>> ask)
+    {
+        AppToast.Show("截屏成功", "截图已截取完成，请选择保存文件或插入到轻白板。");
+        return await ask();
+    }
+
+    /// <summary>用户选择保存时弹出保存对话框写盘。</summary>
+    private async Task SaveIfNeededAsync(WriteableBitmap snapshot, CaptureChoice choice)
+    {
+        if (choice != CaptureChoice.SaveFile) return;
         try
         {
             await ScreenSnapshot.SavePngAsync(_hwnd, snapshot);
@@ -599,3 +649,4 @@ public sealed partial class BarWindow : Window
         _animTimer = null;
     }
 }
+

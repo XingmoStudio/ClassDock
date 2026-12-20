@@ -92,7 +92,8 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left"
                             VerticalContentAlignment="Center"
-                            Padding="16,0">
+                            Padding="16,0"
+                            Click="OnCaptureRectClick">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ic:SymbolIcon IconVariant="Regular" x:Name="CaptureRectIcon" Symbol="SlideAdd" FontSize="18" />
                                 <TextBlock
@@ -107,7 +108,8 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left"
                             VerticalContentAlignment="Center"
-                            Padding="16,0">
+                            Padding="16,0"
+                            Click="OnCaptureFreeClick">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ic:SymbolIcon IconVariant="Regular" x:Name="CaptureFreeIcon" Symbol="Diversity" FontSize="18" />
                                 <TextBlock

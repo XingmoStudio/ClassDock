@@ -14,10 +14,41 @@ public enum CaptureChoice
     SaveFile
 }
 
+/// <summary>截屏后的保存询问对话框：可直接在任意页面的 XamlRoot 上弹出，背景保持原样。</summary>
+internal static class CaptureDialog
+{
+    /// <summary>在指定 XamlRoot 上询问保存文件还是插入轻白板；异常按取消处理。</summary>
+    public static async Task<CaptureChoice> AskAsync(XamlRoot root)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Title = "截屏成功",
+            Content = "截图已截取完成，要保存为文件还是插入到轻白板？",
+            PrimaryButtonText = "保存文件",
+            SecondaryButtonText = "插入到轻白板（即将推出）",
+            IsSecondaryButtonEnabled = false,
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary
+        };
+
+        try
+        {
+            return await dialog.ShowAsync() == ContentDialogResult.Primary
+                ? CaptureChoice.SaveFile
+                : CaptureChoice.Cancel;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Exception(ex);
+            return CaptureChoice.Cancel;
+        }
+    }
+}
+
 /// <summary>
-/// 截屏询问窗：Toast 提示成功之后，用 WinUI 3 ContentDialog 询问保存文件还是插入轻白板。
-/// 窗口本身是与屏幕等大的透明模态层，只负责给 ContentDialog 提供足够大的 XamlRoot；
-/// 侧边栏面板尺寸过小，直接在其中弹对话框会被窗口边界裁切。
+/// 整屏截图后的询问宿主：与屏幕等大的透明模态层，只为没有画布的整屏截图提供 XamlRoot，
+/// 桌面作为背景保留；矩形/自由截取则直接在自己的画布上弹同一个对话框。
 /// </summary>
 public sealed partial class CapturePromptWindow : Window
 {
@@ -44,8 +75,7 @@ public sealed partial class CapturePromptWindow : Window
         AppWindow.IsShownInSwitchers = false;
 
         // 铺满主屏：对话框居中，遮罩由 ContentDialog 自带的烟层提供
-        var bounds = DisplayArea.Primary.OuterBounds;
-        AppWindow.MoveAndResize(bounds);
+        AppWindow.MoveAndResize(DisplayArea.Primary.OuterBounds);
 
         Root.Loaded += (_, _) => _loaded.TrySetResult();
         Closed += (_, _) =>
@@ -56,34 +86,14 @@ public sealed partial class CapturePromptWindow : Window
         };
     }
 
-    /// <summary>显示询问窗并等待用户选择；关闭窗口等同于取消。</summary>
+    /// <summary>显示询问层并等待用户选择；关闭窗口等同于取消。</summary>
     public async Task<CaptureChoice> ShowAsync()
     {
         Activate();
         // XamlRoot 要等窗口完成加载才可用，否则对话框会因缺少宿主而抛异常
         await _loaded.Task;
 
-        CaptureChoice choice = CaptureChoice.Cancel;
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Root.XamlRoot,
-                Title = "截屏成功",
-                Content = "截图已截取完成，要保存为文件还是插入到轻白板？",
-                PrimaryButtonText = "保存文件",
-                SecondaryButtonText = "插入到轻白板（即将推出）",
-                IsSecondaryButtonEnabled = false,
-                CloseButtonText = "取消",
-                DefaultButton = ContentDialogButton.Primary
-            };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary) choice = CaptureChoice.SaveFile;
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Exception(ex);
-        }
-
+        var choice = await CaptureDialog.AskAsync(Root.XamlRoot);
         Close();
         return choice;
     }

@@ -764,14 +764,40 @@
             </StackPanel>
         </Border>
 
-        <!-- 橡皮贴图：跟随指针移动，压在最上层，不参与命中测试 -->
+        <!-- 橡皮：圆形黑板擦，代码绘制（白底 + 浅灰描边 + 两道竖条），跟随指针移动 -->
         <Canvas x:Name="EraserLayer" IsHitTestVisible="False">
-            <Image
-                x:Name="EraserImage"
+            <Viewbox
+                x:Name="EraserVisual"
                 Width="40"
                 Height="40"
-                Source="Assets/Eraser.png"
-                Visibility="Collapsed" />
+                Visibility="Collapsed">
+                <Grid Width="40" Height="40">
+                    <Ellipse
+                        Width="38"
+                        Height="38"
+                        Fill="White"
+                        Stroke="#C3C3C3"
+                        StrokeThickness="1.2" />
+                    <Rectangle
+                        Width="1.4"
+                        Height="19"
+                        Margin="0,0,8.8,0"
+                        RadiusX="0.7"
+                        RadiusY="0.7"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Fill="#C3C3C3" />
+                    <Rectangle
+                        Width="1.4"
+                        Height="19"
+                        Margin="8.8,0,0,0"
+                        RadiusX="0.7"
+                        RadiusY="0.7"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Fill="#C3C3C3" />
+                </Grid>
+            </Viewbox>
         </Canvas>
     </Grid>
 </Window>

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="ClassDock.FreeCaptureWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ic="using:FluentIcons.WinUI">
+    <!-- 自由截取画布：全屏定格快照整体变灰，套索圈内恢复原始亮度 -->
+    <Grid x:Name="Root" Background="Black">
+        <Image x:Name="BaseImage" Stretch="Fill" IsHitTestVisible="False" />
+        <!-- 变灰层：整屏矩形 + 套索孔洞（EvenOdd），孔洞内露出原始亮度 -->
+        <Path x:Name="DimPath" Fill="#73000000" IsHitTestVisible="False" />
+
+        <!-- 套索轮廓与尺寸提示；不参与命中测试，避免挡住手势 -->
+        <Canvas IsHitTestVisible="False">
+            <Path
+                x:Name="LassoPath"
+                Stroke="White"
+                StrokeThickness="1"
+                Visibility="Collapsed" />
+            <Border
+                x:Name="SizeTag"
+                Background="#CC000000"
+                CornerRadius="4"
+                Padding="6,2"
+                Visibility="Collapsed">
+                <TextBlock x:Name="SizeText" FontSize="12" Foreground="White" />
+            </Border>
+        </Canvas>
+
+        <!-- 套索旁的小面板：绿色对勾确认，红色叉号放弃本次套索 -->
+        <Border
+            x:Name="ActionBar"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Background="{ThemeResource AppPanelGlassBrush}"
+            BorderBrush="{ThemeResource AppCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="8"
+            Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button
+                    Width="40"
+                    Height="32"
+                    Padding="0"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    ToolTipService.ToolTip="确定"
+                    Click="OnConfirmClick">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Checkmark" FontSize="16" Foreground="#2FA84F" />
+                </Button>
+                <Button
+                    Width="40"
+                    Height="32"
+                    Padding="0"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    ToolTipService.ToolTip="放弃本次框选"
+                    Click="OnDiscardClick">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Dismiss" FontSize="16" Foreground="#D64545" />
+                </Button>
+            </StackPanel>
+        </Border>
+        <!-- 退出截取：贴在唤起侧边栏的同侧底角，避免误触后无路可退 -->
+        <Button
+            x:Name="ExitButton"
+            Width="40"
+            Height="40"
+            Margin="0,0,24,24"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            CornerRadius="20"
+            Background="{ThemeResource AppPanelGlassBrush}"
+            BorderBrush="{ThemeResource AppCardBorderBrush}"
+            BorderThickness="1"
+            ToolTipService.ToolTip="退出截取"
+            Click="OnExitClick">
+            <ic:SymbolIcon IconVariant="Regular" Symbol="Dismiss" FontSize="16" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+        </Button>
+    </Grid>
+</Window>

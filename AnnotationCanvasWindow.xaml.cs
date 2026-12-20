@@ -1,4 +1,4 @@
-using Microsoft.UI.Composition;
+﻿using Microsoft.UI.Composition;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -106,7 +106,7 @@ public sealed partial class AnnotationCanvasWindow : Window
     private readonly Dictionary<uint, PointerSession> _sessions = [];
 
     /// <summary>每根擦除指针各自的橡皮贴图：多指擦除时互不影响，各自跟随自己的手指。</summary>
-    private readonly Dictionary<PointerSession, Image> _eraserGhosts = [];
+    private readonly Dictionary<PointerSession, Viewbox> _eraserGhosts = [];
 
     /// <summary>等待按帧重建轮廓的软笔笔迹：同一帧内多次追加只重建一次，避免多指并发时每点全量重算。</summary>
     private readonly HashSet<InkStroke> _softDirty = [];
@@ -365,23 +365,53 @@ public sealed partial class AnnotationCanvasWindow : Window
         }
 
         double size = EraserVisualSize(session);
-        var image = session is null ? EraserImage : GetEraserGhost(session);
-        image.Width = size;
-        image.Height = size;
-        Canvas.SetLeft(image, position.X - size / 2);
-        Canvas.SetTop(image, position.Y - size / 2);
-        image.Visibility = Visibility.Visible;
+        var visual = session is null ? EraserVisual : GetEraserGhost(session);
+        visual.Width = size;
+        visual.Height = size;
+        Canvas.SetLeft(visual, position.X - size / 2);
+        Canvas.SetTop(visual, position.Y - size / 2);
+        visual.Visibility = Visibility.Visible;
     }
 
-    /// <summary>取某根擦除指针的贴图，首次使用时创建。</summary>
-    private Image GetEraserGhost(PointerSession session)
+    /// <summary>取某根擦除指针的橡皮视觉，首次使用时按同样的画法新建一份。</summary>
+    private Viewbox GetEraserGhost(PointerSession session)
     {
         if (_eraserGhosts.TryGetValue(session, out var ghost)) return ghost;
-        ghost = new Image { Source = EraserImage.Source, IsHitTestVisible = false };
+        ghost = CreateEraserVisual();
         _eraserGhosts[session] = ghost;
         EraserLayer.Children.Add(ghost);
         return ghost;
     }
+
+    /// <summary>代码绘制圆形黑板擦：白底圆 + 浅灰描边 + 两道竖向握条。</summary>
+    private static Viewbox CreateEraserVisual()
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(0xFF, 0xC3, 0xC3, 0xC3));
+        var grid = new Grid { Width = 40, Height = 40 };
+        grid.Children.Add(new Ellipse
+        {
+            Width = 38,
+            Height = 38,
+            Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF)),
+            Stroke = brush,
+            StrokeThickness = 1.2
+        });
+        grid.Children.Add(CreateEraserBar(brush, new Thickness(0, 0, 8.8, 0)));
+        grid.Children.Add(CreateEraserBar(brush, new Thickness(8.8, 0, 0, 0)));
+        return new Viewbox { Width = 40, Height = 40, Child = grid };
+    }
+
+    private static Rectangle CreateEraserBar(Brush brush, Thickness margin) => new()
+    {
+        Width = 1.4,
+        Height = 19,
+        Margin = margin,
+        RadiusX = 0.7,
+        RadiusY = 0.7,
+        Fill = brush,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center
+    };
 
     /// <summary>隐藏橡皮擦贴图；传入会话时只移除该指针自己的贴图。</summary>
     private void HideEraserVisual(PointerSession? session = null)
@@ -391,7 +421,7 @@ public sealed partial class AnnotationCanvasWindow : Window
             if (_eraserGhosts.Remove(session, out var ghost)) EraserLayer.Children.Remove(ghost);
             return;
         }
-        EraserImage.Visibility = Visibility.Collapsed;
+        EraserVisual.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>沿可视树向上找命名容器，判断指针是否落在笔设置栏 / 工具栏上。</summary>
@@ -1815,8 +1845,8 @@ public sealed partial class AnnotationCanvasWindow : Window
         string size = _eraserRadius < 9 ? "小" : _eraserRadius < 16 ? "中" : "大";
         EraserSizeLabel.Text = $"大小 {size}";
 
-        EraserImage.Width = EraserVisualSize(null);
-        EraserImage.Height = EraserVisualSize(null);
+        EraserVisual.Width = EraserVisualSize(null);
+        EraserVisual.Height = EraserVisualSize(null);
     }
 
     // ── 几何图形设置面板：图形选择 + 三档粗细 ──
@@ -2190,7 +2220,7 @@ public sealed partial class AnnotationCanvasWindow : Window
                 session.EraseLastPoint = position;
                 session.EraseLastTimestamp = Stopwatch.GetTimestamp();
                 // 进入擦除后由该指针自己的贴图接管，收起悬停贴图避免残留重影
-                EraserImage.Visibility = Visibility.Collapsed;
+                EraserVisual.Visibility = Visibility.Collapsed;
                 UpdateEraserVisual(position, e.OriginalSource, session);
                 EraseAt(session, position);
                 break;
@@ -3033,7 +3063,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         session.Erasing = false;
         // 抬起后移除该指针自己的橡皮贴图；悬停贴图一并收起，等下次移动再出现
         HideEraserVisual(session);
-        if (wasErasing) EraserImage.Visibility = Visibility.Collapsed;
+        if (wasErasing) EraserVisual.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>结束所有会话（工具切换、撤销/重做/清空时调用）。</summary>
@@ -3474,3 +3504,4 @@ public sealed partial class AnnotationCanvasWindow : Window
         visual.StartAnimation(nameof(Visual.Opacity), anim);
     }
 }
+

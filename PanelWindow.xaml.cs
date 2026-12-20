@@ -28,6 +28,12 @@ public sealed partial class PanelWindow : Window
     /// <summary>点击截图菜单的“整个屏幕”时触发（由 BarWindow 负责收窗、截屏与保存）。</summary>
     public event Action? FullScreenCaptureRequested;
 
+    /// <summary>点击截图菜单的“矩形截取”时触发（由 BarWindow 负责收窗、截屏与框选画布）。</summary>
+    public event Action? RectCaptureRequested;
+
+    /// <summary>点击截图菜单的“自由截取”时触发（由 BarWindow 负责收窗、截屏与套索画布）。</summary>
+    public event Action? FreeCaptureRequested;
+
     /// <summary>面板所在的一侧，决定批注工具栏出现在左还是右。</summary>
     public SidebarSide Side { get; set; } = SidebarSide.Right;
 
@@ -95,6 +101,12 @@ public sealed partial class PanelWindow : Window
 
     /// <summary>“整个屏幕”截图：交给 BarWindow 统一收窗后截屏。</summary>
     private void OnCaptureFullScreenClick(object sender, RoutedEventArgs e) => FullScreenCaptureRequested?.Invoke();
+
+    /// <summary>“矩形截取”：交给 BarWindow 统一收窗后截屏并打开框选画布。</summary>
+    private void OnCaptureRectClick(object sender, RoutedEventArgs e) => RectCaptureRequested?.Invoke();
+
+    /// <summary>“自由截取”：交给 BarWindow 统一收窗后截屏并打开套索画布。</summary>
+    private void OnCaptureFreeClick(object sender, RoutedEventArgs e) => FreeCaptureRequested?.Invoke();
 
     // ── 主菜单动态构建：按设置中的顺序与显示方式生成 ──
 
