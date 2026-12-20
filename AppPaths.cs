@@ -35,6 +35,21 @@ internal static class AppPaths
 
     public static string ConfigFile => Path.Combine(DataDir, "Config.json");
 
+    /// <summary>本地存档根目录：批注记忆与白板空间都放在这里。</summary>
+    public static string SavesDir => Path.Combine(DataDir, "Saves");
+
+    /// <summary>批注记忆目录（.chlr）。</summary>
+    public static string AnnotationMemoriesDir => Path.Combine(SavesDir, "AnnotationMemories");
+
+    /// <summary>白板空间目录（.cws）。</summary>
+    public static string WhiteboardSpacesDir => Path.Combine(SavesDir, "WhiteboardSpaces");
+
+    /// <summary>行动脚本目录（脚本加载尚未实现，仅用于占用统计与后续扩展）。</summary>
+    public static string ActionsDir => Path.Combine(DataDir, "Actions");
+
+    /// <summary>插件目录（插件加载尚未实现，仅用于占用统计与后续扩展）。</summary>
+    public static string PluginsDir => Path.Combine(DataDir, "Plugins");
+
     /// <summary>旧版配置位置：%LOCALAPPDATA%\ClassDock\settings.json。</summary>
     public static string LegacyConfigFile { get; } = Path.Combine(LocalDataDir, "settings.json");
 

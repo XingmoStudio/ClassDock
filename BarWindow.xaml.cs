@@ -101,6 +101,29 @@ public sealed partial class BarWindow : Window
         };
     }
 
+    /// <summary>
+    /// 托盘菜单控制侧边栏显隐：隐藏时停掉失焦检测并收起面板，
+    /// 之后由托盘菜单重新显示。
+    /// </summary>
+    public void SetHidden(bool hidden)
+    {
+        if (hidden)
+        {
+            StopFocusWatch();
+            StopAnim();
+            if (_panel is not null)
+            {
+                _panel.IsOpen = false;
+                _panel.AppWindow.Hide();
+            }
+            AppWindow.Hide();
+        }
+        else
+        {
+            AppWindow.Show(activateWindow: false);
+        }
+    }
+
     /// <summary>配置窗口样式：无边框、置顶，并使用 DWM 小圆角平滑裁剪。</summary>
     private void SetupWindow()
     {

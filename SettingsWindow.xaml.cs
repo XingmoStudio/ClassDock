@@ -31,7 +31,8 @@ public sealed partial class SettingsWindow : Window
     private static SettingsWindow? _instance;
 
     /// <summary>打开设置窗口；已有实例时恢复并置前，避免同时开出多个设置页。</summary>
-    public static void ShowOrActivate()
+    /// <param name="openHome">true 时强制切到设置主页（托盘菜单入口）。</param>
+    public static void ShowOrActivate(bool openHome = false)
     {
         if (_instance is not null)
         {
@@ -41,11 +42,12 @@ public sealed partial class SettingsWindow : Window
             {
                 presenter.Restore();
             }
+            if (openHome) _instance.ShowPage("home");
             _instance.Activate();
             return;
         }
 
-        var window = new SettingsWindow();
+        var window = new SettingsWindow(openHome);
         _instance = window;
         window.Closed += (_, _) => _instance = null;
         window.Activate();
@@ -70,7 +72,7 @@ public sealed partial class SettingsWindow : Window
     private string _homeGreeting = string.Empty;
     private int _greetingIndex;
 
-    public SettingsWindow()
+    public SettingsWindow(bool openHome = false)
     {
         InitializeComponent();
         App.ApplyWindowIcon(AppWindow);
@@ -113,8 +115,8 @@ public sealed partial class SettingsWindow : Window
             workArea.X + (workArea.Width - width) / 2,
             workArea.Y + (workArea.Height - height) / 2));
 
-        // 默认页：勾选“打开设置时默认打开此页”时落在主页，否则保持“关于 ClassDock”
-        if (AppSettings.OpenHomeByDefault)
+        // 默认页：托盘入口或勾选“打开设置时默认打开此页”时落在主页，否则保持“关于 ClassDock”
+        if (openHome || AppSettings.OpenHomeByDefault)
         {
             ShowPage("home");
             NavView.SelectedItem = NavHome;
@@ -429,7 +431,11 @@ public sealed partial class SettingsWindow : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        if (tag == "storage") _ = RefreshStorageUsageAsync();
+        if (tag == "storage")
+        {
+            LoadBackupSettings();
+            _ = RefreshStorageUsageAsync();
+        }
         if (tag == "home")
         {
             EnsureHomeBannerLoaded();
@@ -1180,7 +1186,7 @@ public sealed partial class SettingsWindow : Window
 
     // ── 配置与存储 ──
 
-    /// <summary>统计 data 目录与程序目录（不含 data）的占用，并重绘环状图与图例（后台线程计算）。</summary>
+    /// <summary>按类型统计占用：程序文件、备份、批注记忆、白板空间、插件、行动脚本、其他。</summary>
     private async Task RefreshStorageUsageAsync()
     {
         string dataDir = AppPaths.DataDir;
@@ -1188,9 +1194,19 @@ public sealed partial class SettingsWindow : Window
 
         var result = await Task.Run(() =>
         {
-            long dataSize = DirectorySize(dataDir);
-            // 程序目录包含 data 时要把 data 排除，避免同一份数据被算两遍
-            long programSize = DirectorySize(programDir, dataDir);
+            // 程序文件：根目录（启动器所在目录）除 data 之外的全部文件
+            long program = DirectorySize(programDir, dataDir);
+
+            long backup = DirectorySize(AppPaths.BackupDir);
+            long annotation = DirectorySize(AppPaths.AnnotationMemoriesDir);
+            long whiteboard = DirectorySize(AppPaths.WhiteboardSpacesDir);
+            long plugins = DirectorySize(AppPaths.PluginsDir);
+            long actions = DirectorySize(AppPaths.ActionsDir);
+
+            // 其他：整个 data 目录扣掉上面已经单独统计过的部分
+            long dataTotal = DirectorySize(dataDir);
+            long other = Math.Max(0, dataTotal - backup - annotation - whiteboard - plugins - actions);
+
             var files = new List<(string Name, long Size)>();
             try
             {
@@ -1201,14 +1217,21 @@ public sealed partial class SettingsWindow : Window
             {
                 // data 目录不存在或不可读时忽略
             }
-            return (dataSize, programSize, files);
+
+            return (program, backup, annotation, whiteboard, plugins, actions, other, files);
         });
 
-        StorageTotalText.Text = FormatSize(result.dataSize + result.programSize);
+        StorageTotalText.Text = FormatSize(result.program + result.backup + result.annotation
+            + result.whiteboard + result.plugins + result.actions + result.other);
         _storageParts =
         [
-            ("data 目录", result.dataSize),
-            ("程序文件", result.programSize)
+            ("程序文件", result.program),
+            ("备份", result.backup),
+            ("批注记忆（.chlr）", result.annotation),
+            ("白板空间（.cws）", result.whiteboard),
+            ("插件", result.plugins),
+            ("行动脚本", result.actions),
+            ("其他", result.other)
         ];
         BuildStorageRing();
         BuildStorageLegend();
@@ -1218,8 +1241,8 @@ public sealed partial class SettingsWindow : Window
             : "data 目录文件：" + string.Join("，", result.files.Select(f => $"{f.Name}（{FormatSize(f.Size)}）"));
     }
 
-    /// <summary>递归统计目录大小；excludeDir 用于跳过子目录（程序目录统计时排除 data）。</summary>
-    private static long DirectorySize(string path, string? excludeDir = null)
+    /// <summary>递归统计目录大小；excludeDirs 中的目录会跳过。</summary>
+    private static long DirectorySize(string path, params string[] excludeDirs)
     {
         if (!Directory.Exists(path)) return 0;
         long total = 0;
@@ -1227,19 +1250,12 @@ public sealed partial class SettingsWindow : Window
         {
             foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.TopDirectoryOnly))
             {
-                try
-                {
-                    total += new FileInfo(file).Length;
-                }
-                catch
-                {
-                    // 单个文件读不到大小就跳过
-                }
+                total += FileSize(file);
             }
 
             foreach (var dir in Directory.EnumerateDirectories(path))
             {
-                if (excludeDir is not null && IsSamePath(dir, excludeDir)) continue;
+                if (excludeDirs.Any(exclude => IsSamePath(dir, exclude))) continue;
                 total += DirectorySize(dir);
             }
         }
@@ -1248,6 +1264,19 @@ public sealed partial class SettingsWindow : Window
             // 目录遍历失败时返回已累计的部分
         }
         return total;
+    }
+
+    /// <summary>单个文件的字节数，读不到时按 0 计。</summary>
+    private static long FileSize(string path)
+    {
+        try
+        {
+            return new FileInfo(path).Length;
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     private static bool IsSamePath(string a, string b) =>
@@ -1270,12 +1299,21 @@ public sealed partial class SettingsWindow : Window
         return unit == 0 ? $"{bytes} B" : $"{value:0.#} {units[unit]}";
     }
 
-    /// <summary>环状图配色：首段用应用强调色，第二段向对比方向混合以便区分。</summary>
+    /// <summary>环状图配色：首段用应用强调色，其余按序向对比色混合出不同深浅，保证七类可区分。</summary>
     private static Color RingColor(int index)
     {
-        if (index == 0) return AppTheme.AccentColor;
+        if (index <= 0) return AppTheme.AccentColor;
         var toward = AppTheme.IsDark ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0x00, 0x00, 0x00);
-        return BlendColor(AppTheme.AccentColor, toward, 0.45);
+        double amount = index switch
+        {
+            1 => 0.22,
+            2 => 0.36,
+            3 => 0.50,
+            4 => 0.63,
+            5 => 0.75,
+            _ => 0.87
+        };
+        return BlendColor(AppTheme.AccentColor, toward, amount);
     }
 
     private static Color BlendColor(Color from, Color to, double amount)
@@ -1418,72 +1456,65 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>备份配置：把当前 Config.json 复制到 data\Backup 下，文件名带时间戳。</summary>
-    private async void OnBackupConfigClick(object sender, RoutedEventArgs e)
+    /// <summary>周期备份开关。</summary>
+    private void OnAutoBackupToggled(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            AppSettings.Save();
-            Directory.CreateDirectory(AppPaths.BackupDir);
-            string target = Path.Combine(
-                AppPaths.BackupDir, $"Config-{DateTime.Now:yyyyMMdd-HHmmss}.json");
-            File.Copy(AppSettings.SettingsFilePath, target, overwrite: true);
-            await ShowMessageAsync("备份完成", $"配置已备份到：\n{target}");
-        }
-        catch (Exception ex)
-        {
-            await ShowMessageAsync("备份失败", ex.Message);
-        }
+        AppSettings.AutoBackupEnabled = AutoBackupSwitch.IsOn;
+        AppSettings.Save();
+        UpdateBackupInputsEnabled();
     }
 
-    /// <summary>重置配置：二次确认后删除配置文件并重启应用，使所有设置回到默认值。</summary>
-    private async void OnResetConfigClick(object sender, RoutedEventArgs e)
+    /// <summary>自动备份间隔（天）变化。</summary>
+    private void OnBackupIntervalChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        var dialog = new ContentDialog
-        {
-            XamlRoot = Content.XamlRoot,
-            RequestedTheme = AppTheme.CurrentElementTheme,
-            Title = "重置配置？",
-            PrimaryButtonText = "重置并重启",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-            Content = new TextBlock
-            {
-                TextWrapping = TextWrapping.Wrap,
-                Text = "将删除 data\\Config.json，并重新启动 ClassDock。"
-                    + "\n\n主题、强调色、批注与实验项设置都会恢复到默认值，此操作无法撤销。"
-            }
-        };
-
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-
-        try
-        {
-            File.Delete(AppSettings.SettingsFilePath);
-        }
-        catch
-        {
-            // 文件不存在或占用时仍继续重启
-        }
-
-        try
-        {
-            if (Environment.ProcessPath is string exe)
-            {
-                // --crash-restart 让新实例跳过单实例检查，避免旧进程尚未完全退出时被拦下
-                Process.Start(new ProcessStartInfo(exe)
-                {
-                    UseShellExecute = false,
-                    ArgumentList = { "--crash-restart" }
-                });
-            }
-        }
-        catch
-        {
-            // 启动失败时至少完成退出
-        }
-        Environment.Exit(0);
+        if (double.IsNaN(args.NewValue)) return;
+        AppSettings.AutoBackupIntervalDays = (int)Math.Clamp(args.NewValue, 1, 365);
+        AppSettings.Save();
     }
+
+    /// <summary>自动备份保留上限（份）变化。</summary>
+    private void OnBackupKeepChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (double.IsNaN(args.NewValue)) return;
+        AppSettings.AutoBackupKeepCount = (int)Math.Clamp(args.NewValue, 0, 100);
+        AppSettings.Save();
+    }
+
+    /// <summary>立即创建一份手动备份 ZIP。</summary>
+    private async void OnBackupNowClick(object sender, RoutedEventArgs e)
+    {
+        bool ok = BackupService.Create(manual: true);
+        UpdateLastBackupText();
+        await ShowMessageAsync(
+            ok ? "备份完成" : "备份失败",
+            ok ? $"备份包已保存到：\n{AppPaths.BackupDir}" : "详情见日志。");
+    }
+
+    /// <summary>恢复模式入口：关闭主程序，并让根目录启动器打开恢复菜单。</summary>
+    private void OnRestartRecoveryClick(object sender, RoutedEventArgs e) => App.RestartToRecovery();
+
+    /// <summary>载入备份页设置。</summary>
+    private void LoadBackupSettings()
+    {
+        AutoBackupSwitch.IsOn = AppSettings.AutoBackupEnabled;
+        BackupIntervalBox.Value = AppSettings.AutoBackupIntervalDays;
+        BackupKeepBox.Value = AppSettings.AutoBackupKeepCount;
+        UpdateBackupInputsEnabled();
+        UpdateLastBackupText();
+    }
+
+    /// <summary>关闭周期备份时灰掉间隔与保留上限。</summary>
+    private void UpdateBackupInputsEnabled()
+    {
+        bool on = AutoBackupSwitch.IsOn;
+        BackupIntervalBox.IsEnabled = on;
+        BackupKeepBox.IsEnabled = on;
+    }
+
+    private void UpdateLastBackupText() =>
+        LastBackupText.Text = AppSettings.LastBackupTime is { } time
+            ? time.ToString("yyyy-MM-dd HH:mm")
+            : "尚无备份";
 
     /// <summary>通用消息对话框。</summary>
     private async Task ShowMessageAsync(string title, string content)

@@ -64,10 +64,6 @@
     <Content Include="Assets\Banner.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <!-- 橡皮改为代码绘制，贴图不再随构建复制；文件仍保留在 Assets 下备用 -->
-    <Content Include="Assets\Eraser.png">
-      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
-    </Content>
     <Content Include="Assets\AppIcon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

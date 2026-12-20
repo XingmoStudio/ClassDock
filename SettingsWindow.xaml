@@ -1263,7 +1263,7 @@
                             FontSize="13"
                             Foreground="{ThemeResource AppSecondaryTextBrush}"
                             TextWrapping="Wrap"
-                            Text="查看数据占用，备份或重置本地配置。" />
+                            Text="查看各类内容的磁盘占用，并管理自动与手动备份。" />
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
@@ -1334,25 +1334,210 @@
                                 <TextBlock
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="配置" />
+                                    Foreground="{ThemeResource AppTextBrush}" Text="备份" />
 
+                                <!-- 周期自动备份 -->
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <ic:SymbolIcon
+                                            IconVariant="Regular"
+                                            Symbol="History"
+                                            FontSize="18"
+                                            Margin="0,0,12,0"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock FontSize="13" Text="周期自动备份" />
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                                TextWrapping="Wrap"
+                                                Text="按下面设定的间隔，自动把所选内容打包到 data\Backup 目录。" />
+                                        </StackPanel>
+                                        <ToggleSwitch
+                                            x:Name="AutoBackupSwitch"
+                                            Grid.Column="2"
+                                            Margin="0,0,-12,0"
+                                            VerticalAlignment="Center"
+                                            OffContent=""
+                                            OnContent=""
+                                            Toggled="OnAutoBackupToggled" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- 备份间隔 -->
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <ic:SymbolIcon
+                                            IconVariant="Regular"
+                                            Symbol="Clock"
+                                            FontSize="18"
+                                            Margin="0,0,12,0"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock FontSize="13" Text="备份间隔" />
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                                TextWrapping="Wrap"
+                                                Text="两次自动备份之间至少间隔的天数，1 到 365。" />
+                                        </StackPanel>
+                                        <StackPanel
+                                            Grid.Column="2"
+                                            Orientation="Horizontal"
+                                            Spacing="8"
+                                            VerticalAlignment="Center">
+                                            <NumberBox
+                                                x:Name="BackupIntervalBox"
+                                                Width="120"
+                                                Minimum="1"
+                                                Maximum="365"
+                                                SpinButtonPlacementMode="Compact"
+                                                ValueChanged="OnBackupIntervalChanged" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontSize="13"
+                                                Text="天" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- 保留上限 -->
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <ic:SymbolIcon
+                                            IconVariant="Regular"
+                                            Symbol="Archive"
+                                            FontSize="18"
+                                            Margin="0,0,12,0"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock FontSize="13" Text="保留上限" />
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                                TextWrapping="Wrap"
+                                                Text="自动备份最多保留的份数，超出后删除最旧的一份；填 0 表示不限制。" />
+                                        </StackPanel>
+                                        <StackPanel
+                                            Grid.Column="2"
+                                            Orientation="Horizontal"
+                                            Spacing="8"
+                                            VerticalAlignment="Center">
+                                            <NumberBox
+                                                x:Name="BackupKeepBox"
+                                                Width="120"
+                                                Minimum="0"
+                                                Maximum="100"
+                                                SpinButtonPlacementMode="Compact"
+                                                ValueChanged="OnBackupKeepChanged" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontSize="13"
+                                                Text="份" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- 手动备份 -->
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <ic:SymbolIcon
+                                            IconVariant="Regular"
+                                            Symbol="Save"
+                                            FontSize="18"
+                                            Margin="0,0,12,0"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock FontSize="13" Text="手动备份" />
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                                TextWrapping="Wrap"
+                                                Text="立刻另存一份当前内容，用于改设置或排障前留档；手动备份不会被自动清理。" />
+                                        </StackPanel>
+                                        <Button
+                                            Grid.Column="2"
+                                            VerticalAlignment="Center"
+                                            Content="立即备份"
+                                            Click="OnBackupNowClick" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- 上次备份时间 -->
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <ic:SymbolIcon
+                                            IconVariant="Regular"
+                                            Symbol="CalendarClock"
+                                            FontSize="18"
+                                            Margin="0,0,12,0"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            FontSize="13"
+                                            VerticalAlignment="Center"
+                                            Text="上次成功备份" />
+                                        <TextBlock
+                                            x:Name="LastBackupText"
+                                            Grid.Column="2"
+                                            VerticalAlignment="Center"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            Text="尚无备份" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- 备份内容：设置必选，其余项尚未实现 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <StackPanel Spacing="10">
+                                        <TextBlock FontSize="13" Text="备份内容" />
                                         <TextBlock
                                             FontSize="12"
                                             Foreground="{ThemeResource AppSecondaryTextBrush}"
                                             TextWrapping="Wrap"
-                                            Text="备份会把当前 Config.json 复制到 data\Backup；重置会删除 data\Config.json 并重新启动应用。" />
-                                        <StackPanel Orientation="Horizontal" Spacing="10">
-                                            <Button
-                                                Click="OnBackupConfigClick"
-                                                Content="备份配置文件" />
-                                            <Button
-                                                Style="{StaticResource WarningButtonStyle}"
-                                                Click="OnResetConfigClick"
-                                                Content="重置配置" />
+                                            Text="设置始终包含在备份中；其余项目尚未实现，暂不可选。" />
+                                        <StackPanel Spacing="6">
+                                            <CheckBox
+                                                Content="配置文件（必选）"
+                                                IsChecked="True"
+                                                IsEnabled="False" />
+                                            <CheckBox Content="批注临时记忆（即将推出）" IsEnabled="False" />
+                                            <CheckBox Content="白板空间记忆（即将推出）" IsEnabled="False" />
+                                            <CheckBox Content="导入的 CESE 课表（即将推出）" IsEnabled="False" />
+                                            <CheckBox Content="插件（即将推出）" IsEnabled="False" />
                                         </StackPanel>
                                     </StackPanel>
+                                </Border>
+
+                                <!-- 恢复模式入口 -->
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <ic:SymbolIcon
+                                            IconVariant="Regular"
+                                            Symbol="Power"
+                                            FontSize="18"
+                                            Margin="0,0,12,0"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock FontSize="13" Text="重启至恢复模式" />
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                                TextWrapping="Wrap"
+                                                Text="关闭当前应用并打开启动器的恢复菜单，用于排查配置、日志或备份问题。" />
+                                        </StackPanel>
+                                        <Button
+                                            Grid.Column="2"
+                                            VerticalAlignment="Center"
+                                            Content="进入恢复模式"
+                                            Click="OnRestartRecoveryClick" />
+                                    </Grid>
                                 </Border>
                             </StackPanel>
                         </Border>
@@ -1848,7 +2033,7 @@
                                                 <TextBlock
                                                     FontSize="12"
                                                     Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                    Text="占用统计、备份与重置"
+                                                    Text="占用统计与备份"
                                                     TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                             <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" VerticalAlignment="Center" Symbol="ChevronRight" FontSize="12" Foreground="{ThemeResource AppTertiaryTextBrush}" />

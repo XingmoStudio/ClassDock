@@ -301,6 +301,18 @@ internal static class AppSettings
     /// <summary>打开设置窗口时是否默认落在主页。</summary>
     public static bool OpenHomeByDefault { get; set; }
 
+    /// <summary>是否启用周期自动备份。</summary>
+    public static bool AutoBackupEnabled { get; set; }
+
+    /// <summary>自动备份的间隔天数（两次自动备份之间至少相隔的天数）。</summary>
+    public static int AutoBackupIntervalDays { get; set; } = 7;
+
+    /// <summary>自动备份保留上限（份）；0 表示不限制。</summary>
+    public static int AutoBackupKeepCount { get; set; } = 16;
+
+    /// <summary>上次成功备份的时间；从未备份时为空。</summary>
+    public static DateTime? LastBackupTime { get; set; }
+
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValueName = "ClassDock";
 
@@ -419,6 +431,14 @@ internal static class AppSettings
                 DebugUnlocked = model.DebugUnlocked;
                 DebugEnabled = model.DebugEnabled;
                 OpenHomeByDefault = model.OpenHomeByDefault;
+                AutoBackupEnabled = model.AutoBackupEnabled;
+                AutoBackupIntervalDays = model.AutoBackupIntervalDays is >= 1 and <= 365
+                    ? model.AutoBackupIntervalDays
+                    : 7;
+                AutoBackupKeepCount = model.AutoBackupKeepCount is >= 0 and <= 100
+                    ? model.AutoBackupKeepCount
+                    : 16;
+                LastBackupTime = model.LastBackupTime;
             }
         }
         catch
@@ -464,7 +484,11 @@ internal static class AppSettings
                     SpeedEraser = SpeedEraser,
                     DebugUnlocked = DebugUnlocked,
                     DebugEnabled = DebugEnabled,
-                    OpenHomeByDefault = OpenHomeByDefault
+                    OpenHomeByDefault = OpenHomeByDefault,
+                    AutoBackupEnabled = AutoBackupEnabled,
+                    AutoBackupIntervalDays = AutoBackupIntervalDays,
+                    AutoBackupKeepCount = AutoBackupKeepCount,
+                    LastBackupTime = LastBackupTime
                 }));
         }
         catch
@@ -503,6 +527,10 @@ internal static class AppSettings
         public bool DebugUnlocked { get; set; } = DebugFeaturesEnabledByDefault;
         public bool DebugEnabled { get; set; } = DebugFeaturesEnabledByDefault;
         public bool OpenHomeByDefault { get; set; }
+        public bool AutoBackupEnabled { get; set; }
+        public int AutoBackupIntervalDays { get; set; } = 7;
+        public int AutoBackupKeepCount { get; set; } = 16;
+        public DateTime? LastBackupTime { get; set; }
     }
 }
 
@@ -511,8 +539,30 @@ public partial class App : Application
     /// <summary>静默重启时传给新进程的参数，用于识别“刚因崩溃重启过”。</summary>
     private const string RestartArgument = "--crash-restart";
 
+    /// <summary>恢复模式：交给启动器打开恢复菜单，主程序不会收到这个参数。</summary>
+    private const string RecoveryArgument = "--recovery";
+
+    /// <summary>调试模式启动：记录更详细的启动信息。</summary>
+    private const string DebugModeArgument = "--debug-mode";
+
+    /// <summary>空配置启动：把现有配置改名留档后按默认配置启动。</summary>
+    private const string BlankConfigArgument = "--blank-config";
+
+    /// <summary>启动后直接打开日志查看器。</summary>
+    private const string OpenLogViewerArgument = "--open-log-viewer";
+
+
     private Window? _barWindow;
+    private TrayIcon? _tray;
+    private TrayMenuWindow? _trayMenu;
+    private bool _sidebarVisible = true;
     private bool _errorDialogOpen;
+
+    /// <summary>正常启动流程是否已经跑过（恢复模式会延后到用户选完再启动）。</summary>
+    private bool _started;
+
+    /// <summary>恢复窗口需要在托管侧保持引用，否则可能被回收导致窗口关闭。</summary>
+    private RecoveryWindow? _recoveryWindow;
     private readonly DateTime _startedAt = DateTime.UtcNow;
     private readonly bool _cameFromCrashRestart;
 
@@ -961,6 +1011,25 @@ public partial class App : Application
         // 目录解析最靠前：建 data 目录、完成旧配置迁移，后续读设置/写日志都依赖它
         AppPaths.Initialize();
 
+        // 恢复模式：先只显示恢复界面，用户选完再决定是否正常启动主程序
+        if (Environment.GetCommandLineArgs().Contains(RecoveryArgument))
+        {
+            ShowRecoveryWindow();
+            return;
+        }
+
+        StartMainApp();
+    }
+
+    /// <summary>正常启动流程；恢复界面里选择「返回 ClassDock」等动作后也走这里。</summary>
+    private void StartMainApp(bool debugMode = false, bool blankConfig = false, bool openLogViewer = false)
+    {
+        if (_started) return;
+        _started = true;
+
+        // 启动参数：调试模式记录诊断信息，空配置启动先把旧配置改名留档
+        ApplyStartupArguments(debugMode, blankConfig);
+
         // 主题服务先于任何窗口初始化，保证首个窗口即拿到正确的明暗与强调色
         AppTheme.Initialize();
 
@@ -968,6 +1037,13 @@ public partial class App : Application
         AppToast.Register();
 
         AppLogger.Info("应用启动");
+
+        // 周期备份：启动先检查一次，之后每半小时检查是否又到间隔
+        BackupService.RunIfDue();
+        StartAutoBackupWatch();
+
+        // 托盘图标：侧边栏隐藏后仍能从这里找回
+        InitializeTray();
 
         // 已存在实例且未允许多开时：弹提示并结束本实例；
         // 崩溃静默重启路径跳过提示（旧进程随即退出，互斥体自然释放）
@@ -982,13 +1058,233 @@ public partial class App : Application
         if (AppSettings.AnimationLevel == AnimationLevel.None)
         {
             ShowMainWindow();
-            return;
+        }
+        else
+        {
+            // 启动动画：先亮出闪屏，侧边栏就绪后淡出
+            var splash = new SplashWindow();
+            splash.Activate();
+            _ = RunStartupAnimationAsync(splash);
         }
 
-        // 启动动画：先亮出闪屏，侧边栏就绪后淡出
-        var splash = new SplashWindow();
-        splash.Activate();
-        _ = RunStartupAnimationAsync(splash);
+        // 恢复模式的「打开日志查看器」：等主界面出来后把日志查看器一起带起来
+        if (openLogViewer || Environment.GetCommandLineArgs().Contains(OpenLogViewerArgument))
+        {
+            Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
+                ?.TryEnqueue(() => new LogViewerWindow().Activate());
+        }
+    }
+
+    /// <summary>启动参数：调试模式补写诊断信息，空配置启动把现有配置改名留档。</summary>
+    private static void ApplyStartupArguments(bool debugMode, bool blankConfig)
+    {
+        var args = Environment.GetCommandLineArgs();
+
+        if (debugMode || args.Contains(DebugModeArgument))
+        {
+            AppLogger.Other($"调试模式启动：{string.Join(' ', args)}");
+            AppLogger.Other($"程序目录 {AppPaths.Root}；数据目录 {AppPaths.DataDir}；" +
+                $"版本 {typeof(App).Assembly.GetName().Version}");
+        }
+
+        if (!(blankConfig || args.Contains(BlankConfigArgument)) || !File.Exists(AppPaths.ConfigFile)) return;
+
+        try
+        {
+            string archive = Path.Combine(
+                AppPaths.DataDir, $"Config.blank-{DateTime.Now:yyyyMMdd_HHmmss}.json");
+            File.Move(AppPaths.ConfigFile, archive);
+            AppLogger.Other($"空配置启动：原配置已另存为 {Path.GetFileName(archive)}");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Exception(ex);
+        }
+    }
+
+    /// <summary>
+    /// 恢复模式：只创建恢复窗口，不建侧边栏、托盘与单实例互斥体。
+    /// 窗口显示成功后会落一个标记文件，启动器据此判断恢复界面可用，不再回退到自带菜单。
+    /// </summary>
+    private void ShowRecoveryWindow()
+    {
+        try
+        {
+            var window = new RecoveryWindow(ContinueFromRecovery);
+            _recoveryWindow = window;
+            window.Closed += (_, _) => _recoveryWindow = null;
+            window.Activate();
+
+            try
+            {
+                Directory.CreateDirectory(RecoveryRuntimeDir);
+                File.WriteAllText(Path.Combine(RecoveryRuntimeDir, "recovery-ui.marker"), DateTime.Now.ToString("O"));
+            }
+            catch
+            {
+                // 标记文件写不进去只影响启动器的回退判断，恢复界面本身照常可用
+            }
+        }
+        catch (Exception ex)
+        {
+            // 恢复界面都起不来：落日志并以非零码退出，让启动器回退到自带的原生恢复菜单
+            AppLogger.Exception(ex);
+            Environment.Exit(3);
+        }
+    }
+
+    /// <summary>恢复界面里选完动作后的分支。</summary>
+    private void ContinueFromRecovery(RecoveryLaunchMode mode)
+    {
+        switch (mode)
+        {
+            case RecoveryLaunchMode.Debug:
+                StartMainApp(debugMode: true);
+                break;
+
+            case RecoveryLaunchMode.OpenLogViewer:
+                StartMainApp(openLogViewer: true);
+                break;
+
+            case RecoveryLaunchMode.BlankConfig:
+                // 配置此时已可能被读进内存，改名留档后必须重启进程才会真正按默认设置启动
+                RestartWithArguments(BlankConfigArgument);
+                break;
+
+            default:
+                StartMainApp();
+                break;
+        }
+    }
+
+    /// <summary>以指定参数重新拉起主程序后退出当前进程（启动参数需要在启动阶段生效时用）。</summary>
+    private static void RestartWithArguments(params string[] arguments)
+    {
+        try
+        {
+            if (Environment.ProcessPath is string exe)
+            {
+                var startInfo = new ProcessStartInfo(exe)
+                {
+                    UseShellExecute = false,
+                    WorkingDirectory = AppContext.BaseDirectory
+                };
+                foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+                Process.Start(startInfo);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Exception(ex);
+        }
+        Environment.Exit(0);
+    }
+
+    /// <summary>恢复模式运行时目录：与启动器的约定位置一致（data\runtime）。</summary>
+    private static string RecoveryRuntimeDir => Path.Combine(AppPaths.DataDir, "runtime");
+
+    /// <summary>恢复模式入口：关闭主程序，并以 --recovery 拉起根目录启动器。</summary>
+    internal static void RestartToRecovery()
+    {
+        try
+        {
+            if (!File.Exists(AppPaths.LauncherPath)) return;
+
+            Process.Start(new ProcessStartInfo(AppPaths.LauncherPath)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = AppPaths.Root,
+                ArgumentList = { RecoveryArgument }
+            });
+        }
+        catch (Exception ex)
+        {
+            // 启动器拉不起来时保持应用运行，避免点了没反应又直接退出
+            AppLogger.Exception(ex);
+            return;
+        }
+        Environment.Exit(0);
+    }
+
+    private Microsoft.UI.Xaml.DispatcherTimer? _backupWatchTimer;
+
+    /// <summary>每隔半小时检查一次是否到达自动备份间隔；只在启用周期备份时实际执行备份。</summary>
+    private void StartAutoBackupWatch()
+    {
+        if (_backupWatchTimer is not null) return;
+        _backupWatchTimer = new Microsoft.UI.Xaml.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMinutes(30)
+        };
+        _backupWatchTimer.Tick += (_, _) => BackupService.RunIfDue();
+        _backupWatchTimer.Start();
+    }
+
+    /// <summary>创建托盘图标；右键菜单由 WinUI 3 自绘的浮层窗口呈现。</summary>
+    private void InitializeTray()
+    {
+        _tray = new TrayIcon(ShowTrayMenu);
+    }
+
+    /// <summary>在鼠标位置弹出托盘菜单；同一时间只保留一个。</summary>
+    private void ShowTrayMenu()
+    {
+        if (_trayMenu is not null)
+        {
+            _trayMenu.Close();
+            _trayMenu = null;
+        }
+
+        var menu = new TrayMenuWindow(
+            sidebarVisible: _sidebarVisible,
+            openApp: () => SettingsWindow.ShowOrActivate(openHome: true),
+            toggleSidebar: () => SetSidebarVisible(!_sidebarVisible),
+            openSettings: () => SettingsWindow.ShowOrActivate(),
+            restart: RestartApp,
+            exit: ExitApp);
+        menu.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_trayMenu, menu)) _trayMenu = null;
+        };
+        _trayMenu = menu;
+        menu.Activate();
+    }
+
+    /// <summary>显示或隐藏两条侧边栏：隐藏时顺带收起已展开的面板。</summary>
+    private void SetSidebarVisible(bool visible)
+    {
+        _sidebarVisible = visible;
+        (_barWindow as BarWindow)?.SetHidden(!visible);
+        (_leftBarWindow as BarWindow)?.SetHidden(!visible);
+    }
+
+    /// <summary>重启应用：复用崩溃重启通道跳过单实例检查，避免旧进程未退出时新进程被拦。</summary>
+    private static void RestartApp()
+    {
+        try
+        {
+            if (Environment.ProcessPath is string exe)
+            {
+                Process.Start(new ProcessStartInfo(exe)
+                {
+                    UseShellExecute = false,
+                    ArgumentList = { RestartArgument }
+                });
+            }
+        }
+        catch
+        {
+            // 拉不起来时至少完成退出
+        }
+        Environment.Exit(0);
+    }
+
+    /// <summary>退出应用：先移除托盘图标，避免托盘里留下点击无反应的残影。</summary>
+    private void ExitApp()
+    {
+        _tray?.Dispose();
+        _tray = null;
+        Environment.Exit(0);
     }
 
     /// <summary>创建并显示右缘侧边栏，并按设置挂上左侧副栏。</summary>
@@ -998,6 +1294,7 @@ public partial class App : Application
 
         _barWindow = new BarWindow(SidebarSide.Right);
         _barWindow.Activate();
+        (_barWindow as BarWindow)?.SetHidden(!_sidebarVisible);
 
         // 双侧显示：按设置在左侧再挂一条侧边栏
         AppSettings.SidebarOptionsChanged += SyncLeftBar;
@@ -1035,6 +1332,7 @@ public partial class App : Application
         {
             _leftBarWindow = new BarWindow(SidebarSide.Left);
             _leftBarWindow.Activate();
+            (_leftBarWindow as BarWindow)?.SetHidden(!_sidebarVisible);
         }
         else if (!AppSettings.SidebarBothSides && _leftBarWindow is not null)
         {
