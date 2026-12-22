@@ -558,9 +558,6 @@ public partial class App : Application
     private bool _sidebarVisible = true;
     private bool _errorDialogOpen;
 
-    /// <summary>正常启动流程是否已经跑过（恢复模式会延后到用户选完再启动）。</summary>
-    private bool _started;
-
     /// <summary>恢复窗口需要在托管侧保持引用，否则可能被回收导致窗口关闭。</summary>
     private RecoveryWindow? _recoveryWindow;
     private readonly DateTime _startedAt = DateTime.UtcNow;
@@ -1021,14 +1018,11 @@ public partial class App : Application
         StartMainApp();
     }
 
-    /// <summary>正常启动流程；恢复界面里选择「返回 ClassDock」等动作后也走这里。</summary>
-    private void StartMainApp(bool debugMode = false, bool blankConfig = false, bool openLogViewer = false)
+    /// <summary>正常启动流程。</summary>
+    private void StartMainApp()
     {
-        if (_started) return;
-        _started = true;
-
         // 启动参数：调试模式记录诊断信息，空配置启动先把旧配置改名留档
-        ApplyStartupArguments(debugMode, blankConfig);
+        ApplyStartupArguments();
 
         // 主题服务先于任何窗口初始化，保证首个窗口即拿到正确的明暗与强调色
         AppTheme.Initialize();
@@ -1068,7 +1062,7 @@ public partial class App : Application
         }
 
         // 恢复模式的「打开日志查看器」：等主界面出来后把日志查看器一起带起来
-        if (openLogViewer || Environment.GetCommandLineArgs().Contains(OpenLogViewerArgument))
+        if (Environment.GetCommandLineArgs().Contains(OpenLogViewerArgument))
         {
             Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
                 ?.TryEnqueue(() => new LogViewerWindow().Activate());
@@ -1076,18 +1070,18 @@ public partial class App : Application
     }
 
     /// <summary>启动参数：调试模式补写诊断信息，空配置启动把现有配置改名留档。</summary>
-    private static void ApplyStartupArguments(bool debugMode, bool blankConfig)
+    private static void ApplyStartupArguments()
     {
         var args = Environment.GetCommandLineArgs();
 
-        if (debugMode || args.Contains(DebugModeArgument))
+        if (args.Contains(DebugModeArgument))
         {
             AppLogger.Other($"调试模式启动：{string.Join(' ', args)}");
             AppLogger.Other($"程序目录 {AppPaths.Root}；数据目录 {AppPaths.DataDir}；" +
                 $"版本 {typeof(App).Assembly.GetName().Version}");
         }
 
-        if (!(blankConfig || args.Contains(BlankConfigArgument)) || !File.Exists(AppPaths.ConfigFile)) return;
+        if (!args.Contains(BlankConfigArgument) || !File.Exists(AppPaths.ConfigFile)) return;
 
         try
         {
@@ -1133,26 +1127,29 @@ public partial class App : Application
         }
     }
 
-    /// <summary>恢复界面里选完动作后的分支。</summary>
+    /// <summary>恢复界面里选完动作后的分支：一律另起进程，不在当前进程里继续启动主界面。</summary>
+    /// <remarks>
+    /// 恢复窗口关闭后本进程就没有任何窗口了，此时再创建主界面会触发 WinUI 的原生崩溃
+    /// （Microsoft.UI.Xaml.dll 访问冲突，表现为闪屏卡住后自动退出），所以统一「拉起新进程 + 退出」。
+    /// </remarks>
     private void ContinueFromRecovery(RecoveryLaunchMode mode)
     {
         switch (mode)
         {
             case RecoveryLaunchMode.Debug:
-                StartMainApp(debugMode: true);
-                break;
-
-            case RecoveryLaunchMode.OpenLogViewer:
-                StartMainApp(openLogViewer: true);
+                RestartWithArguments(DebugModeArgument);
                 break;
 
             case RecoveryLaunchMode.BlankConfig:
-                // 配置此时已可能被读进内存，改名留档后必须重启进程才会真正按默认设置启动
                 RestartWithArguments(BlankConfigArgument);
                 break;
 
+            case RecoveryLaunchMode.OpenLogViewer:
+                RestartWithArguments(OpenLogViewerArgument);
+                break;
+
             default:
-                StartMainApp();
+                RestartWithArguments();
                 break;
         }
     }
