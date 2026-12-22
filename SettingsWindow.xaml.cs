@@ -142,6 +142,7 @@ public sealed partial class SettingsWindow : Window
         LoadBasicSettings();
         LoadAnnotationSettings();
         LoadHomeSettings();
+        LoadEnvironmentInfo();
         AllowMultiInstanceSwitch.IsOn = AppSettings.AllowMultiInstance;
 
         // 手动触发事件：填充可用事件列表与自动建议
@@ -467,6 +468,37 @@ public sealed partial class SettingsWindow : Window
         _loadingSettings = true;
         AutoStartSwitch.IsOn = AppSettings.IsAutoStartEnabled();
         _loadingSettings = false;
+    }
+
+    /// <summary>关于页的「运行环境」：计算机名、当前账户、Windows 版本与 .NET 运行时版本。</summary>
+    private void LoadEnvironmentInfo()
+    {
+        EnvMachineNameText.Text = Environment.MachineName;
+        EnvUserAccountText.Text = $@"{Environment.UserDomainName}\{Environment.UserName}";
+        EnvWindowsVersionText.Text = GetWindowsVersionText();
+        EnvDotNetVersionText.Text = RuntimeInformation.FrameworkDescription;
+    }
+
+    /// <summary>Windows 名称 + 功能更新版本 + 内部版本号，例如「Windows 11 23H2（22631.4890）」。</summary>
+    private static string GetWindowsVersionText()
+    {
+        var version = Environment.OSVersion.Version;
+        string name = version.Build >= 22000 ? "Windows 11" : "Windows 10";
+
+        string display = string.Empty;
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            display = key?.GetValue("DisplayVersion") as string ?? string.Empty;
+        }
+        catch
+        {
+            // 读不到功能更新版本时只显示主版本与内部版本号
+        }
+
+        string label = string.IsNullOrEmpty(display) ? name : $"{name} {display}";
+        return $"{label}（{version.Build}.{version.Revision}）";
     }
 
     /// <summary>批注页：交互模式、笔色记忆、采样率与两个实验项。</summary>

@@ -450,6 +450,87 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- 运行环境（可折叠）：排障时让用户直接粘贴本机环境信息 -->
+                        <Expander
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Background="{ThemeResource AppCardBackgroundBrush}"
+                            BorderBrush="{ThemeResource AppCardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Expander.Header>
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <ic:SymbolIcon
+                                        Grid.Column="0"
+                                        IconVariant="Regular"
+                                        Symbol="System"
+                                        FontSize="18"
+                                        Margin="0,0,12,0"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="13"
+                                        FontWeight="SemiBold"
+                                        Text="运行环境" />
+                                </Grid>
+                            </Expander.Header>
+                            <Grid
+                                Margin="0,2,0,6"
+                                ColumnDefinitions="Auto,*"
+                                ColumnSpacing="16"
+                                RowDefinitions="Auto,Auto,Auto,Auto"
+                                RowSpacing="8">
+                                <TextBlock
+                                    FontSize="13"
+                                    Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                    Text="计算机名" />
+                                <TextBlock
+                                    x:Name="EnvMachineNameText"
+                                    Grid.Column="1"
+                                    FontSize="13"
+                                    IsTextSelectionEnabled="True"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    Grid.Row="1"
+                                    FontSize="13"
+                                    Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                    Text="当前登录的账户" />
+                                <TextBlock
+                                    x:Name="EnvUserAccountText"
+                                    Grid.Column="1"
+                                    Grid.Row="1"
+                                    FontSize="13"
+                                    IsTextSelectionEnabled="True"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    Grid.Row="2"
+                                    FontSize="13"
+                                    Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                    Text="当前 Windows 版本" />
+                                <TextBlock
+                                    x:Name="EnvWindowsVersionText"
+                                    Grid.Column="1"
+                                    Grid.Row="2"
+                                    FontSize="13"
+                                    IsTextSelectionEnabled="True"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    Grid.Row="3"
+                                    FontSize="13"
+                                    Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                    Text=".NET 运行时版本" />
+                                <TextBlock
+                                    x:Name="EnvDotNetVersionText"
+                                    Grid.Column="1"
+                                    Grid.Row="3"
+                                    FontSize="13"
+                                    IsTextSelectionEnabled="True"
+                                    TextWrapping="Wrap" />
+                            </Grid>
+                        </Expander>
+
                         <!-- 常用链接卡片 -->
                         <Border
                             Background="{ThemeResource AppCardBackgroundBrush}"
@@ -870,27 +951,33 @@
 
                                 <!-- 窗口材质：云母 / 亚克力 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Layer" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="窗口材质" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="设置窗口与侧边栏展开面板使用的系统材质，切换后立即生效。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Layer" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="窗口材质" />
                                         <ComboBox
                                             x:Name="WindowMaterialCombo"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             MinWidth="150"
+                                            VerticalAlignment="Center"
                                             SelectionChanged="OnWindowMaterialSelectionChanged">
                                             <ComboBoxItem Tag="Mica" Content="云母 (Mica)" />
                                             <ComboBoxItem Tag="Acrylic" Content="亚克力 (Acrylic)" />
                                         </ComboBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="设置窗口与侧边栏展开面板使用的系统材质，切换后立即生效。" />
                                     </Grid>
                                 </Border>
 
@@ -911,28 +998,33 @@
                                     Foreground="{ThemeResource AppTextBrush}" Text="动画" />
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Play" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="动画级别" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="「无」会关闭设置页侧栏、批注窗口进出场等界面动画。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Play" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="动画级别" />
                                         <ComboBox
                                             x:Name="AnimationLevelCombo"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             MinWidth="150"
-                                            VerticalAlignment="Top"
+                                            VerticalAlignment="Center"
                                             SelectionChanged="OnAnimationLevelChanged">
                                             <ComboBoxItem Tag="Standard" Content="标准" />
                                             <ComboBoxItem Tag="None" Content="无" />
                                         </ComboBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="「无」会关闭设置页侧栏、批注窗口进出场等界面动画。" />
                                     </Grid>
                                 </Border>
                             </StackPanel>
@@ -964,48 +1056,51 @@
                                     Foreground="{ThemeResource AppTextBrush}" Text="显示方式" />
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Apps" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="菜单显示方式" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="列表为竖向条目；手机启动器为两列大图标磁贴。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Apps" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="菜单显示方式" />
                                         <ComboBox
                                             x:Name="SidebarDisplayCombo"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             MinWidth="150"
+                                            VerticalAlignment="Center"
                                             SelectionChanged="OnSidebarDisplayChanged">
                                             <ComboBoxItem Tag="List" Content="列表" />
                                             <ComboBoxItem Tag="PhoneLauncher" Content="手机启动器" />
                                         </ComboBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="列表为竖向条目；手机启动器为两列大图标磁贴。" />
                                     </Grid>
                                 </Border>
 
                                 <Border x:Name="LauncherColumnsCard" Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Grid" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="每行图标数" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="仅「手机启动器」样式生效，范围 1-6。数量越多，单个磁贴越窄。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Grid" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="每行图标数" />
                                         <ComboBox
                                             x:Name="LauncherColumnsCombo"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             MinWidth="90"
+                                            VerticalAlignment="Center"
                                             SelectionChanged="OnLauncherColumnsChanged">
                                             <ComboBoxItem Tag="1" Content="1" />
                                             <ComboBoxItem Tag="2" Content="2" />
@@ -1014,6 +1109,15 @@
                                             <ComboBoxItem Tag="5" Content="5" />
                                             <ComboBoxItem Tag="6" Content="6" />
                                         </ComboBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="仅「手机启动器」样式生效，范围 1-6。数量越多，单个磁贴越窄。" />
                                     </Grid>
                                 </Border>
                             </StackPanel>
@@ -1084,77 +1188,92 @@
                                     Foreground="{ThemeResource AppTextBrush}" Text="行为" />
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="ArrowMove" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="允许拖动侧边栏" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="开启后可上下拖动调整位置，左右拖动仍用于展开或收起侧边栏。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="ArrowMove" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="允许拖动侧边栏" />
                                         <ToggleSwitch
                                             x:Name="BarVerticalDragSwitch"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Margin="0,0,-12,0"
                                             VerticalAlignment="Center"
                                             OffContent=""
                                             OnContent=""
                                             Toggled="OnBarVerticalDragToggled" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="开启后可上下拖动调整位置，左右拖动仍用于展开或收起侧边栏。" />
                                     </Grid>
                                 </Border>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="AlignEndHorizontal" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="同步两侧侧边栏位置" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="开启后左右两侧始终处于同一高度；关闭后可分别拖动调整。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="AlignEndHorizontal" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="同步两侧侧边栏位置" />
                                         <ToggleSwitch
                                             x:Name="SidebarSyncVerticalSwitch"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Margin="0,0,-12,0"
                                             VerticalAlignment="Center"
                                             OffContent=""
                                             OnContent=""
                                             Toggled="OnSidebarSyncVerticalToggled" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="开启后左右两侧始终处于同一高度；关闭后可分别拖动调整。" />
                                     </Grid>
                                 </Border>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="RectangleLandscape" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="允许屏幕两侧都显示侧边栏" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="开启后左右两侧各有一条侧边栏，但同一时间只有一侧能唤起菜单；失去焦点后菜单自动收回。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="RectangleLandscape" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="允许屏幕两侧都显示侧边栏" />
                                         <ToggleSwitch
                                             x:Name="SidebarBothSidesSwitch"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Margin="0,0,-12,0"
                                             VerticalAlignment="Center"
                                             OffContent=""
                                             OnContent=""
                                             Toggled="OnSidebarBothSidesToggled" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="开启后左右两侧各有一条侧边栏，但同一时间只有一侧能唤起菜单；失去焦点后菜单自动收回。" />
                                     </Grid>
                                 </Border>
                             </StackPanel>
@@ -1186,55 +1305,65 @@
                                     Foreground="{ThemeResource AppTextBrush}" Text="行为" />
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Power" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="软件开机自启" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="登录 Windows 后自动启动 ClassDock。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Power" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="软件开机自启" />
                                         <ToggleSwitch
                                             x:Name="AutoStartSwitch"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Margin="0,0,-12,0"
                                             VerticalAlignment="Center"
                                             OffContent=""
                                             OnContent=""
                                             Toggled="OnAutoStartToggled" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="登录 Windows 后自动启动 ClassDock。" />
                                     </Grid>
                                 </Border>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Warning" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="发生崩溃时的处理方式" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="应用遇到未处理异常后要做什么。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Warning" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="发生崩溃时的处理方式" />
                                         <ComboBox
                                             x:Name="CrashBehaviorCombo"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             MinWidth="190"
-                                            VerticalAlignment="Top"
+                                            VerticalAlignment="Center"
                                             SelectionChanged="OnCrashBehaviorChanged">
                                             <ComboBoxItem Tag="SilentExit" Content="静默退出" />
                                             <ComboBoxItem Tag="ShowError" Content="退出并显示错误信息" />
                                             <ComboBoxItem Tag="SilentRestart" Content="静默重启" />
                                             <ComboBoxItem Tag="Ignore" Content="不处理" />
                                         </ComboBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="应用遇到未处理异常后要做什么。" />
                                     </Grid>
                                 </Border>
 
@@ -1338,53 +1467,52 @@
 
                                 <!-- 周期自动备份 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
                                         <ic:SymbolIcon
+                                            Grid.RowSpan="2"
                                             IconVariant="Regular"
                                             Symbol="History"
                                             FontSize="18"
                                             Margin="0,0,12,0"
                                             VerticalAlignment="Center"
                                             Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock FontSize="13" Text="周期自动备份" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="按下面设定的间隔，自动把所选内容打包到 data\Backup 目录。" />
-                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Grid.Row="0" VerticalAlignment="Center" FontSize="13" Text="周期自动备份" />
                                         <ToggleSwitch
                                             x:Name="AutoBackupSwitch"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Margin="0,0,-12,0"
                                             VerticalAlignment="Center"
                                             OffContent=""
                                             OnContent=""
                                             Toggled="OnAutoBackupToggled" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="按下面设定的间隔，自动把所选内容打包到 data\Backup 目录。" />
                                     </Grid>
                                 </Border>
 
                                 <!-- 备份间隔 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
                                         <ic:SymbolIcon
+                                            Grid.RowSpan="2"
                                             IconVariant="Regular"
                                             Symbol="Clock"
                                             FontSize="18"
                                             Margin="0,0,12,0"
                                             VerticalAlignment="Center"
                                             Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock FontSize="13" Text="备份间隔" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="两次自动备份之间至少间隔的天数，1 到 365。" />
-                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Grid.Row="0" VerticalAlignment="Center" FontSize="13" Text="备份间隔" />
                                         <StackPanel
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Orientation="Horizontal"
                                             Spacing="8"
                                             VerticalAlignment="Center">
@@ -1400,29 +1528,33 @@
                                                 FontSize="13"
                                                 Text="天" />
                                         </StackPanel>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="两次自动备份之间至少间隔的天数，1 到 365。" />
                                     </Grid>
                                 </Border>
 
                                 <!-- 保留上限 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
                                         <ic:SymbolIcon
+                                            Grid.RowSpan="2"
                                             IconVariant="Regular"
                                             Symbol="Archive"
                                             FontSize="18"
                                             Margin="0,0,12,0"
                                             VerticalAlignment="Center"
                                             Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock FontSize="13" Text="保留上限" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="自动备份最多保留的份数，超出后删除最旧的一份；填 0 表示不限制。" />
-                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Grid.Row="0" VerticalAlignment="Center" FontSize="13" Text="保留上限" />
                                         <StackPanel
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Orientation="Horizontal"
                                             Spacing="8"
                                             VerticalAlignment="Center">
@@ -1438,32 +1570,45 @@
                                                 FontSize="13"
                                                 Text="份" />
                                         </StackPanel>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="自动备份最多保留的份数，超出后删除最旧的一份；填 0 表示不限制。" />
                                     </Grid>
                                 </Border>
 
                                 <!-- 手动备份 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
                                         <ic:SymbolIcon
+                                            Grid.RowSpan="2"
                                             IconVariant="Regular"
                                             Symbol="Save"
                                             FontSize="18"
                                             Margin="0,0,12,0"
                                             VerticalAlignment="Center"
                                             Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock FontSize="13" Text="手动备份" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="立刻另存一份当前内容，用于改设置或排障前留档；手动备份不会被自动清理。" />
-                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Grid.Row="0" VerticalAlignment="Center" FontSize="13" Text="手动备份" />
                                         <Button
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             VerticalAlignment="Center"
                                             Content="立即备份"
                                             Click="OnBackupNowClick" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="立刻另存一份当前内容，用于改设置或排障前留档；手动备份不会被自动清理。" />
                                     </Grid>
                                 </Border>
 
@@ -1516,27 +1661,31 @@
 
                                 <!-- 恢复模式入口 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
                                         <ic:SymbolIcon
+                                            Grid.RowSpan="2"
                                             IconVariant="Regular"
                                             Symbol="Power"
                                             FontSize="18"
                                             Margin="0,0,12,0"
                                             VerticalAlignment="Center"
                                             Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock FontSize="13" Text="重启至恢复模式" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="关闭当前应用并打开启动器的恢复菜单，用于排查配置、日志或备份问题。" />
-                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Grid.Row="0" VerticalAlignment="Center" FontSize="13" Text="重启至恢复模式" />
                                         <Button
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             VerticalAlignment="Center"
                                             Content="进入恢复模式"
                                             Click="OnRestartRecoveryClick" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="关闭当前应用并打开启动器的恢复菜单，用于排查配置、日志或备份问题。" />
                                     </Grid>
                                 </Border>
                             </StackPanel>
@@ -1657,53 +1806,63 @@
                                     Foreground="{ThemeResource AppTextBrush}" Text="交互模式" />
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Cursor" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="选择交互模式" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="桌面交互模式：适用于个人电脑、平板及鼠标操控的屏幕，兼顾鼠标、触控笔、数位板和触摸操作。大屏触摸模式：适用于触摸大屏，直接在触控大屏上书写和操作。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Cursor" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="选择交互模式" />
                                         <ComboBox
                                             x:Name="InteractionModeCombo"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             MinWidth="180"
-                                            VerticalAlignment="Top"
+                                            VerticalAlignment="Center"
                                             SelectionChanged="OnInteractionModeChanged">
                                             <ComboBoxItem Tag="Desktop" Content="桌面交互模式" />
                                             <ComboBoxItem Tag="Touch" Content="大屏触摸模式" />
                                         </ComboBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="桌面交互模式：适用于个人电脑、平板及鼠标操控的屏幕，兼顾鼠标、触控笔、数位板和触摸操作。大屏触摸模式：适用于触摸大屏，直接在触控大屏上书写和操作。" />
                                     </Grid>
                                 </Border>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Bookmark" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="记忆退出前的颜色" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="下次进入批注时沿用上次使用的画笔颜色。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Bookmark" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="记忆退出前的颜色" />
                                         <ToggleSwitch
                                             x:Name="RememberPenColorSwitch"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Margin="0,0,-12,0"
                                             VerticalAlignment="Center"
                                             OffContent=""
                                             OnContent=""
                                             Toggled="OnRememberPenColorToggled" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="下次进入批注时沿用上次使用的画笔颜色。" />
                                     </Grid>
                                 </Border>
                             </StackPanel>
@@ -1717,107 +1876,127 @@
                                     Foreground="{ThemeResource AppTextBrush}" Text="书写" />
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Pulse" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="采集率调节" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="采样越密笔迹越细腻，采样越疏越省性能。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Pulse" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="采集率调节" />
                                         <ComboBox
                                             x:Name="SampleRateCombo"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             MinWidth="150"
-                                            VerticalAlignment="Top"
+                                            VerticalAlignment="Center"
                                             SelectionChanged="OnSampleRateChanged">
                                             <ComboBoxItem Tag="High" Content="高频" />
                                             <ComboBoxItem Tag="Default" Content="默认" />
                                             <ComboBoxItem Tag="Low" Content="低频" />
                                         </ComboBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="采样越密笔迹越细腻，采样越疏越省性能。" />
                                     </Grid>
                                 </Border>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="HandDraw" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="多指绘图" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="需要触屏设备,请确保自身设备支持多点触控功能。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="HandDraw" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="多指绘图" />
                                         <ToggleSwitch
                                             x:Name="MultiTouchSwitch"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Margin="0,0,-12,0"
                                             VerticalAlignment="Center"
                                             Toggled="OnMultiTouchToggled"
                                             OffContent=""
                                             OnContent="" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="需要触屏设备,请确保自身设备支持多点触控功能。" />
                                     </Grid>
                                 </Border>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="HandLeft" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="掌压过滤" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="触屏设备上手掌接触面积明显大于指尖，超过阈值时忽略该触点，避免误画。仅对触屏生效。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="HandLeft" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="掌压过滤" />
                                         <ComboBox
                                             x:Name="PalmRejectionCombo"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             MinWidth="150"
-                                            VerticalAlignment="Top"
+                                            VerticalAlignment="Center"
                                             SelectionChanged="OnPalmRejectionChanged">
                                             <ComboBoxItem Tag="0" Content="关闭" />
                                             <ComboBoxItem Tag="35" Content="严格" />
                                             <ComboBoxItem Tag="45" Content="标准" />
                                             <ComboBoxItem Tag="65" Content="宽松" />
                                         </ComboBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="触屏设备上手掌接触面积明显大于指尖，超过阈值时忽略该触点，避免误画。仅对触屏生效。" />
                                     </Grid>
                                 </Border>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Pen" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="抬笔时笔锋修正" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="软笔收笔时做平滑与出锋；关闭后收笔保持等宽。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Pen" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="抬笔时笔锋修正" />
                                         <ToggleSwitch
                                             x:Name="PenTaperSwitch"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Margin="0,0,-12,0"
                                             VerticalAlignment="Center"
                                             OffContent=""
                                             OnContent=""
                                             Toggled="OnPenTaperToggled" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="软笔收笔时做平滑与出锋；关闭后收笔保持等宽。" />
                                     </Grid>
                                 </Border>
                             </StackPanel>
@@ -1831,27 +2010,32 @@
                                     Foreground="{ThemeResource AppTextBrush}" Text="橡皮" />
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Eraser" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="13"
-                                                Text="笔速橡皮（实验）" />
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                TextWrapping="Wrap"
-                                                Text="移动越快橡皮半径越大，慢下来会自动收小（限制在基础半径的 0.6~2.2 倍）。" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Eraser" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="笔速橡皮（实验）" />
                                         <ToggleSwitch
                                             x:Name="SpeedEraserSwitch"
                                             Grid.Column="2"
+                                            Grid.Row="0"
                                             Margin="0,0,-12,0"
                                             VerticalAlignment="Center"
                                             OffContent=""
                                             OnContent=""
                                             Toggled="OnSpeedEraserToggled" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="移动越快橡皮半径越大，慢下来会自动收小（限制在基础半径的 0.6~2.2 倍）。" />
                                     </Grid>
                                 </Border>
                             </StackPanel>
