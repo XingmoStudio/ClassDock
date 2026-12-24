@@ -14,7 +14,6 @@
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="AppPageBackgroundBrush" Color="#FFF9F9F9" />
                     <SolidColorBrush x:Key="AppSidebarBackgroundBrush" Color="#FFF3F3F3" />
-                    <SolidColorBrush x:Key="AppCardBackgroundBrush" Color="#FFFFFFFF" />
                     <SolidColorBrush x:Key="AppCardBorderBrush" Color="#14000000" />
                     <!-- 主菜单弹出面板：半透明云母质感（配合真透明窗口透出壁纸） -->
                     <SolidColorBrush x:Key="AppPanelGlassBrush" Color="#E8F7F7F7" />
@@ -32,7 +31,6 @@
                 <ResourceDictionary x:Key="Default">
                     <SolidColorBrush x:Key="AppPageBackgroundBrush" Color="#FFF9F9F9" />
                     <SolidColorBrush x:Key="AppSidebarBackgroundBrush" Color="#FFF3F3F3" />
-                    <SolidColorBrush x:Key="AppCardBackgroundBrush" Color="#FFFFFFFF" />
                     <SolidColorBrush x:Key="AppCardBorderBrush" Color="#14000000" />
                     <!-- 主菜单弹出面板：半透明云母质感（配合真透明窗口透出壁纸） -->
                     <SolidColorBrush x:Key="AppPanelGlassBrush" Color="#E8F7F7F7" />
@@ -50,7 +48,6 @@
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="AppPageBackgroundBrush" Color="#FF202020" />
                     <SolidColorBrush x:Key="AppSidebarBackgroundBrush" Color="#FF2B2B2B" />
-                    <SolidColorBrush x:Key="AppCardBackgroundBrush" Color="#FF2B2B2B" />
                     <SolidColorBrush x:Key="AppCardBorderBrush" Color="#26FFFFFF" />
                     <!-- 主菜单弹出面板：半透明云母质感（配合真透明窗口透出壁纸） -->
                     <SolidColorBrush x:Key="AppPanelGlassBrush" Color="#E62A2A2A" />

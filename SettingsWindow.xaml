@@ -64,7 +64,7 @@
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                <Setter Property="Background" Value="{ThemeResource AppCardBackgroundBrush}" />
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource AppCardBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="8" />
@@ -395,7 +395,7 @@
                     <StackPanel Style="{StaticResource PagePanelStyle}">
 
                         <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             CornerRadius="8">
                             <Image
                                 Source="Assets/Banner.png"
@@ -410,7 +410,7 @@
 
                         <!-- 版本信息卡片 -->
                         <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource AppCardBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
@@ -436,7 +436,7 @@
 
                         <!-- 版权卡片 -->
                         <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource AppCardBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
@@ -454,7 +454,7 @@
                         <Expander
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch"
-                            Background="{ThemeResource AppCardBackgroundBrush}"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource AppCardBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8">
@@ -533,7 +533,7 @@
 
                         <!-- 常用链接卡片 -->
                         <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource AppCardBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
@@ -565,7 +565,7 @@
 
                         <!-- 鸣谢 -->
                         <Border
-                            Background="{ThemeResource AppCardBackgroundBrush}"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource AppCardBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
@@ -2125,7 +2125,7 @@
                             <Border
                                 Margin="0,6,0,0"
                                 Padding="20,14,14,14"
-                                Background="{ThemeResource AppCardBackgroundBrush}"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource AppCardBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8">
@@ -2414,7 +2414,7 @@
                             <!-- 推荐设置：从当前版本可用的设置页中随机展示三条 -->
                             <Border
                                 Padding="4"
-                                Background="{ThemeResource AppCardBackgroundBrush}"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource AppCardBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8">
