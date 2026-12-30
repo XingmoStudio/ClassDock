@@ -28,6 +28,7 @@ namespace ClassDock;
 /// <summary>批注工具。尺规选中即弹出工具列表面板，绘制行为本阶段仍为占位。</summary>
 public enum AnnotationTool
 {
+    Select,
     Pen,
     Shapes,
     Eraser,
@@ -41,22 +42,6 @@ public enum PenKind
     Soft,
     Highlighter,
     Laser
-}
-
-/// <summary>几何图形类型。None 表示这是一条普通笔迹而非图形。</summary>
-public enum ShapeKind
-{
-    None,
-    Line,
-    Arrow,
-    DashedArrow,
-    DashedLine,
-    Rectangle,
-    RoundedRectangle,
-    Triangle,
-    RightTriangle,
-    Circle,
-    Ellipse
 }
 
 /// <summary>
@@ -115,6 +100,13 @@ public sealed partial class AnnotationCanvasWindow : Window
     // 当前选中工具（会话创建时快照到 PointerSession.Tool）
     private AnnotationTool _tool = AnnotationTool.Pen;
 
+    // 浮动菜单栏：方向取自设置，位置可用顶部把手拖动
+    private AnnotationToolbarOrientation _toolbarOrientation = AnnotationToolbarOrientation.Vertical;
+    private bool _toolbarOnLeft;
+    private bool _toolbarPositionCustomized;
+    private uint? _toolbarDragPointer;
+    private Point _toolbarDragOffset;
+
     /// <summary>一根指针的独立绘制会话。原先全局单例的绘制状态按 PointerId 拆到这里，
     /// 为多指并发打底；P1 阶段仍只允许一根指针绘制，行为与改造前一致。</summary>
     private sealed class PointerSession
@@ -126,6 +118,9 @@ public sealed partial class AnnotationCanvasWindow : Window
         public LaserStroke? Laser;       // 正在绘制的激光笔笔迹
         public InkStroke? ShapeDraft;    // 几何图形/贴边直线预览草稿
         public Point ShapeStart;         // 图形起始点
+        public bool HeightSizing;        // 立体第二步：拖动确定高度
+        public bool ArcSweeping;         // 圆弧/扇形第二步：旋转扫掠
+        public bool Selecting;           // 选择工具：框选 / 移动 / 缩放 / 旋转
 
         // 贴边画直线：吸附边几何随会话保存，多指时不互相覆盖
         public bool SnapActive;
@@ -151,9 +146,27 @@ public sealed partial class AnnotationCanvasWindow : Window
     private double _penThickness = PenThickness;
     private PenKind _penKind = PenKind.Hard;
 
-    // 图形参数
+    // 图形参数（由共享 GeometryPanel 同步）
     private ShapeKind _shapeKind = ShapeKind.Line;
     private double _shapeThickness = 3;
+    private ShapeLineStyle _shapeLineStyle = ShapeLineStyle.Solid;
+
+    // 几何绘制阶段：立体先底面再高度，其余图形画完等确认
+    private enum ShapePhase
+    {
+        None,
+        SolidHeight,
+        ArcSweep,
+        Confirm
+    }
+
+    private ShapePhase _shapePhase;
+    private InkStroke? _shapePending;
+    private Point[] _pendingBasePoints = [];
+    private Point _pendingCenter;
+    private double _pendingRadius;
+    private double _pendingStartAngle, _pendingLastAngle, _pendingSweep;
+    private Polyline? _angleMarker;
 
     /// <summary>一条笔迹：渲染元素 + 采样点与每点半宽（橡皮命中、撤销重做、软笔笔锋重建都用它）。</summary>
     private sealed class InkStroke
@@ -167,8 +180,16 @@ public sealed partial class AnnotationCanvasWindow : Window
         public required PenKind Kind { get; init; }
         public required Color Color { get; init; }
 
-        /// <summary>图形类型；普通笔迹为 None。虚线类图形擦断后的片段靠它保持虚线样式。</summary>
+        /// <summary>图形类型；普通笔迹为 None。</summary>
         public ShapeKind Shape { get; init; } = ShapeKind.None;
+
+        /// <summary>图形线型，擦断后仍保持实线/虚线/点线。</summary>
+        public ShapeLineStyle LineStyle { get; init; } = ShapeLineStyle.Solid;
+
+        /// <summary>立体图形的隐藏棱（虚线），与实线轮廓同属一笔。</summary>
+        public Shape? HiddenVisual { get; set; }
+
+        public List<Point> HiddenPoints { get; } = [];
 
         // 采样点包围盒：橡皮命中时先按它快速剔除，避免多指并发时逐点判定所有笔迹
         public double MinX, MinY, MaxX, MaxY;
@@ -301,7 +322,14 @@ public sealed partial class AnnotationCanvasWindow : Window
         }
         AppWindow.IsShownInSwitchers = false;
 
-        Root.Loaded += (_, _) => PlayEnter();
+        Root.Loaded += (_, _) =>
+        {
+            InitializeToolbarLayout();
+            PlayEnter();
+        };
+        GeometrySettings.FunctionPlotRequested += (_, _) => BeginFunctionPlacement();
+        GeometrySettings.ShapeSelected += (_, _) => HideShapesPanel();
+        Root.SizeChanged += (_, _) => InitializeToolbarLayout();
         _toolCheckedBrush = (SolidColorBrush)Root.Resources["ToolCheckedBrush"];
         _toolCheckedHoverBrush = (SolidColorBrush)Root.Resources["ToolCheckedHoverBrush"];
         _toolCheckedPressedBrush = (SolidColorBrush)Root.Resources["ToolCheckedPressedBrush"];
@@ -327,8 +355,11 @@ public sealed partial class AnnotationCanvasWindow : Window
         UpdateThicknessVisuals();
         UpdateSwatchSelection();
         UpdateEraserSizeVisuals();
-        UpdateShapeOptionVisuals();
-        UpdateShapeThicknessVisuals();
+        _syncingEraserAutoSize = true;
+        EraserAutoSizeSwitch.IsOn = AppSettings.SpeedEraser;
+        _syncingEraserAutoSize = false;
+        SyncGeometrySettings();
+        UpdateHistoryButtons();
         AddAccelerators();
 
         // 尺规手势统一在尺规图层上处理：图层常驻，重建尺身时指针捕获不会丢失
@@ -445,18 +476,138 @@ public sealed partial class AnnotationCanvasWindow : Window
         AppWindow.Show(activateWindow: false);
     }
 
-    /// <summary>按侧边栏所在侧摆放工具栏与各设置面板。</summary>
+    /// <summary>应用菜单方向，并按唤起侧设置本次进入批注的初始位置。</summary>
     private void ApplyToolbarSide(bool left)
     {
-        var alignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        var panelMargin = left ? new Thickness(80, 0, 0, 0) : new Thickness(0, 0, 80, 0);
+        _toolbarOnLeft = left;
+        _toolbarPositionCustomized = false;
+        ApplyToolbarOrientation();
+        InitializeToolbarLayout();
+    }
+
+    /// <summary>横向/纵向布局：只调整排列方式与把手朝向，不改位置。</summary>
+    private void ApplyToolbarOrientation()
+    {
+        _toolbarOrientation = AppSettings.ToolbarOrientation;
+        bool horizontal = _toolbarOrientation == AnnotationToolbarOrientation.Horizontal;
+        ToolbarItems.Orientation = horizontal ? Orientation.Horizontal : Orientation.Vertical;
+        Card.Width = horizontal ? double.NaN : 56;
+        Card.Height = horizontal ? 56 : double.NaN;
+        ToolbarHandle.Width = horizontal ? 24 : 44;
+        ToolbarHandle.Height = horizontal ? 44 : 24;
+        ToolbarSeparator.Width = horizontal ? 1 : double.NaN;
+        ToolbarSeparator.Height = horizontal ? double.NaN : 1;
+        ToolbarSeparator.Margin = horizontal ? new Thickness(4, 8, 4, 8) : new Thickness(8, 4, 8, 4);
+    }
+
+    /// <summary>未拖动过时保持默认居中位置；拖动过则只在窗口尺寸变化时夹紧到屏幕内。</summary>
+    private void InitializeToolbarLayout()
+    {
+        if (Root.ActualWidth <= 0 || Root.ActualHeight <= 0) return;
+        if (Card is null) return;
+
+        if (_toolbarPositionCustomized)
+        {
+            SetToolbarPosition(Card.Margin.Left, Card.Margin.Top);
+            return;
+        }
+
+        Card.Measure(new Size(Root.ActualWidth, Root.ActualHeight));
+        double width = Card.ActualWidth > 0 ? Card.ActualWidth : Card.DesiredSize.Width;
+        double height = Card.ActualHeight > 0 ? Card.ActualHeight : Card.DesiredSize.Height;
+        if (width <= 0 || height <= 0) return;
+
+        bool horizontal = _toolbarOrientation == AnnotationToolbarOrientation.Horizontal;
+        double left = horizontal
+            ? (Root.ActualWidth - width) / 2
+            : _toolbarOnLeft ? 12 : Root.ActualWidth - width - 12;
+        double top = horizontal
+            ? Root.ActualHeight - height - 20
+            : (Root.ActualHeight - height) / 2;
+        SetToolbarPosition(left, top);
+    }
+
+    /// <summary>把菜单栏放到指定位置（限制在窗口内），并让已展开的面板跟随。</summary>
+    private void SetToolbarPosition(double left, double top)
+    {
+        double width = Card.ActualWidth > 0 ? Card.ActualWidth : Card.DesiredSize.Width;
+        double height = Card.ActualHeight > 0 ? Card.ActualHeight : Card.DesiredSize.Height;
+        double maxLeft = Math.Max(12, Root.ActualWidth - width - 12);
+        double maxTop = Math.Max(12, Root.ActualHeight - height - 12);
+        Card.Margin = new Thickness(Math.Clamp(left, 12, maxLeft), Math.Clamp(top, 12, maxTop), 0, 0);
+        PositionVisiblePanels();
+    }
+
+    private void PositionVisiblePanels()
+    {
         foreach (var panel in new FrameworkElement[] { PenPanel, EraserPanel, ShapesPanel, ToolPanel })
         {
-            panel.HorizontalAlignment = alignment;
-            panel.Margin = panelMargin;
+            if (panel is not null && panel.Visibility == Visibility.Visible) PositionPanelNearToolbar(panel);
         }
-        Card.HorizontalAlignment = alignment;
-        Card.Margin = left ? new Thickness(12, 0, 0, 0) : new Thickness(0, 0, 12, 0);
+    }
+
+    /// <summary>纵向菜单把面板放在左右侧，横向菜单优先放在上方，空间不足时放下方。</summary>
+    private void PositionPanelNearToolbar(FrameworkElement panel)
+    {
+        if (Root.ActualWidth <= 0 || Root.ActualHeight <= 0) return;
+        panel.HorizontalAlignment = HorizontalAlignment.Left;
+        panel.VerticalAlignment = VerticalAlignment.Top;
+        panel.Margin = new Thickness(0);
+        panel.Measure(new Size(Root.ActualWidth, Root.ActualHeight));
+        double panelWidth = panel.DesiredSize.Width;
+        double panelHeight = panel.DesiredSize.Height;
+        if (panelWidth <= 0 || panelHeight <= 0) return;
+
+        double cardWidth = Card.ActualWidth > 0 ? Card.ActualWidth : Card.DesiredSize.Width;
+        double cardHeight = Card.ActualHeight > 0 ? Card.ActualHeight : Card.DesiredSize.Height;
+        double cardLeft = Card.Margin.Left;
+        double cardTop = Card.Margin.Top;
+        double left;
+        double top;
+
+        if (_toolbarOrientation == AnnotationToolbarOrientation.Horizontal)
+        {
+            left = cardLeft + (cardWidth - panelWidth) / 2;
+            top = cardTop - panelHeight - 12;
+            if (top < 12) top = cardTop + cardHeight + 12;
+        }
+        else
+        {
+            bool openLeft = cardLeft + cardWidth / 2 > Root.ActualWidth / 2;
+            left = openLeft ? cardLeft - panelWidth - 12 : cardLeft + cardWidth + 12;
+            top = cardTop + (cardHeight - panelHeight) / 2;
+        }
+
+        double maxLeft = Math.Max(12, Root.ActualWidth - panelWidth - 12);
+        double maxTop = Math.Max(12, Root.ActualHeight - panelHeight - 12);
+        panel.Margin = new Thickness(Math.Clamp(left, 12, maxLeft), Math.Clamp(top, 12, maxTop), 0, 0);
+    }
+
+    private void OnToolbarHandlePressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(Root).Properties.IsLeftButtonPressed) return;
+        _toolbarDragPointer = e.Pointer.PointerId;
+        _toolbarDragOffset = e.GetCurrentPoint(Card).Position;
+        _toolbarPositionCustomized = true;
+        ToolbarHandle.CapturePointer(e.Pointer);
+        e.Handled = true;
+    }
+
+    private void OnToolbarHandleMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (_toolbarDragPointer != e.Pointer.PointerId) return;
+        var position = e.GetCurrentPoint(Root).Position;
+        SetToolbarPosition(position.X - _toolbarDragOffset.X, position.Y - _toolbarDragOffset.Y);
+        e.Handled = true;
+    }
+
+    private void OnToolbarHandleReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (_toolbarDragPointer != e.Pointer.PointerId) return;
+        _toolbarDragPointer = null;
+        if (ToolbarHandle.PointerCaptures?.Any(p => p.PointerId == e.Pointer.PointerId) == true)
+            ToolbarHandle.ReleasePointerCapture(e.Pointer);
+        e.Handled = true;
     }
 
     /// <summary>设置背景快照（铺满整个窗口）。</summary>
@@ -470,7 +621,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         var clicked = (ToggleButton)sender;
         var tools = new (ToggleButton Button, SymbolIcon Icon)[]
         {
-            (PenButton, IconOf(PenButton)), (ShapesButton, IconOf(ShapesButton)),
+            (SelectButton, IconOf(SelectButton)), (PenButton, IconOf(PenButton)), (ShapesButton, IconOf(ShapesButton)),
             (EraserButton, IconOf(EraserButton)), (RulerButton, IconOf(RulerButton))
         };
 
@@ -481,7 +632,8 @@ public sealed partial class AnnotationCanvasWindow : Window
             icon.Foreground = active ? AccentBrush : NormalBrush;
         }
         AnnotationTool tool = AnnotationTool.Pen;
-        if (ReferenceEquals(clicked, ShapesButton)) tool = AnnotationTool.Shapes;
+        if (ReferenceEquals(clicked, SelectButton)) tool = AnnotationTool.Select;
+        else if (ReferenceEquals(clicked, ShapesButton)) tool = AnnotationTool.Shapes;
         else if (ReferenceEquals(clicked, EraserButton)) tool = AnnotationTool.Eraser;
         else if (ReferenceEquals(clicked, RulerButton)) tool = AnnotationTool.Ruler;
 
@@ -495,7 +647,16 @@ public sealed partial class AnnotationCanvasWindow : Window
             return;
         }
         FinishAllSessions();
+        if (tool != AnnotationTool.Shapes)
+        {
+            // 已画完待确认的单步图形直接落笔；未完成的立体草稿则丢弃
+            if (_shapePhase == ShapePhase.Confirm) CommitPendingShape();
+            else CancelPendingShape();
+        }
+        // 离开选择工具时收起选框与手柄
+        if (tool != AnnotationTool.Select) ClearSelection();
         _tool = tool;
+        UpdateHistoryButtons();
         HideEraserVisual();
         // 离开橡皮工具时立即恢复系统光标（隐藏由 WM_SETCURSOR 拦截负责）
         if (tool != AnnotationTool.Eraser) RestoreSystemCursor();
@@ -1775,6 +1936,7 @@ public sealed partial class AnnotationCanvasWindow : Window
     {
         _closingPanels.Remove(panel);
         panel.Visibility = Visibility.Visible;
+        PositionPanelNearToolbar(panel);
         var slide = new TranslateTransform { X = PanelSlideDistance };
         panel.RenderTransform = slide;
         panel.Opacity = 0;
@@ -1817,6 +1979,16 @@ public sealed partial class AnnotationCanvasWindow : Window
     /// <summary>橡皮面板"清空"按钮：清除所有笔迹。</summary>
     private void OnEraserClearClick(object sender, RoutedEventArgs e) => ClearAll();
 
+    private bool _syncingEraserAutoSize;
+
+    /// <summary>"自动粗细"开关：复用笔速橡皮设置，批注与白板共用同一份配置。</summary>
+    private void OnEraserAutoSizeToggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingEraserAutoSize) return;
+        AppSettings.SpeedEraser = EraserAutoSizeSwitch.IsOn;
+        AppSettings.Save();
+    }
+
     /// <summary>橡皮大小档位按钮：按 Tag 设置擦除半径。</summary>
     private void OnEraserSizePresetPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -1854,50 +2026,22 @@ public sealed partial class AnnotationCanvasWindow : Window
     private static readonly SolidColorBrush ShapeActiveBrush = new(Color.FromArgb(0x16, 0x00, 0x78, 0xD4));
     private static readonly SolidColorBrush TransparentBrush = new(Color.FromArgb(0, 0, 0, 0));
 
-    /// <summary>图形选择按钮：按 Tag 切换当前图形类型。</summary>
-    private void OnShapeOptionPressed(object sender, PointerRoutedEventArgs e)
+    /// <summary>共享几何面板变更：同步图形、粗细与线型。</summary>
+    private void OnGeometrySettingsChanged(object sender, EventArgs e) => SyncGeometrySettings();
+
+    private void SyncGeometrySettings()
     {
-        if (sender is not FrameworkElement { Tag: string tag }
-            || !Enum.TryParse(tag, out ShapeKind kind)) return;
-        _shapeKind = kind;
-        UpdateShapeOptionVisuals();
+        _shapeKind = GeometrySettings.SelectedShape;
+        _shapeThickness = GeometrySettings.Thickness;
+        _shapeLineStyle = GeometrySettings.LineStyle;
     }
 
-    /// <summary>图形粗细档位按钮：按 Tag 设置线条粗细。</summary>
-    private void OnShapeThicknessPressed(object sender, PointerRoutedEventArgs e)
+    /// <summary>公式校验通过后的第二步：提示框选函数图像区域，框选松手即确认放置。</summary>
+    private void BeginFunctionPlacement()
     {
-        if (sender is not FrameworkElement { Tag: string tag }
-            || !double.TryParse(tag, out double thickness)) return;
-        _shapeThickness = thickness;
-        UpdateShapeThicknessVisuals();
-    }
-
-    /// <summary>选中的图形图标着主题蓝、底色淡蓝，其余恢复常态。</summary>
-    private void UpdateShapeOptionVisuals()
-    {
-        if (ShapeRow1 is null) return;
-        foreach (var row in new[] { ShapeRow1, ShapeRow2 })
-        {
-            foreach (var child in row.Children)
-            {
-                if (child is not Border { Tag: string tag } option) continue;
-                bool active = Enum.TryParse(tag, out ShapeKind kind) && kind == _shapeKind;
-                option.Background = active ? ShapeActiveBrush : TransparentBrush;
-                if (option.Child is Path icon) icon.Stroke = active ? AccentBrush : NormalBrush;
-            }
-        }
-    }
-
-    /// <summary>刷新图形粗细档位的选中态底色。</summary>
-    private void UpdateShapeThicknessVisuals()
-    {
-        if (ShapeThicknessRow is null) return;
-        foreach (var child in ShapeThicknessRow.Children)
-        {
-            if (child is not Border { Tag: string tag } preset) continue;
-            bool active = double.TryParse(tag, out double t) && Math.Abs(t - _shapeThickness) < 0.01;
-            preset.Background = active ? ShapeActiveBrush : TransparentBrush;
-        }
+        CancelPendingShape();
+        _shapeKind = ShapeKind.FunctionPlot;
+        ShowShapeBar("第 2 步 · 框选函数图像区域", "函数图像");
     }
 
     /// <summary>调色盘颜色变更：同步画笔颜色并刷新强调色与色块选中态。</summary>
@@ -2206,6 +2350,14 @@ public sealed partial class AnnotationCanvasWindow : Window
         if (!AppSettings.MultiTouchDrawing && _sessions.Count > 0) return;
         if (_sessions.ContainsKey(e.Pointer.PointerId)) return;
 
+        // 选择工具：框选、整体移动/缩放/旋转，与轻白板行为一致
+        if (_tool == AnnotationTool.Select)
+        {
+            e.Handled = true;
+            BeginSelectInteraction(position, e);
+            return;
+        }
+
         Root.CapturePointer(e.Pointer);
         e.Handled = true;
 
@@ -2251,6 +2403,31 @@ public sealed partial class AnnotationCanvasWindow : Window
                 break;
 
             case AnnotationTool.Shapes:
+                // 两步图形必须先把高度确认完；单步图形不阻塞，直接落笔并关闭浮窗
+                if (_shapePhase == ShapePhase.Confirm)
+                {
+                    if (_shapePending is { } waiting && IsMultiStepShape(waiting.Shape))
+                    {
+                        e.Handled = true;
+                        return;
+                    }
+                    CommitPendingShape();
+                }
+                // 立体第二步：本次拖动即调高度，松手直接完成
+                if (_shapePhase == ShapePhase.SolidHeight)
+                {
+                    session.HeightSizing = true;
+                    UpdatePendingSolid(position);
+                    e.Handled = true;
+                    return;
+                }
+                if (_shapePhase == ShapePhase.ArcSweep)
+                {
+                    session.ArcSweeping = true;
+                    BeginArcSweep(position);
+                    e.Handled = true;
+                    return;
+                }
                 session.ShapeStart = position;
                 session.ShapeDraft = BeginShapeDraft(position);
                 break;
@@ -2291,10 +2468,10 @@ public sealed partial class AnnotationCanvasWindow : Window
             StrokeEndLineCap = PenLineCap.Round,
             IsHitTestVisible = false
         };
-        if (_shapeKind is ShapeKind.DashedArrow or ShapeKind.DashedLine)
-        {
-            line.StrokeDashArray = [3, 2];
-        }
+        var dash = GeometryShapeStyle.DashArray(_shapeKind, _shapeLineStyle);
+        if (dash is not null) line.StrokeDashArray = dash;
+        // 圆弧/扇形第一步只画虚线圆，第二步扫出的部分才恢复所选线型
+        if (_shapeKind is ShapeKind.Arc or ShapeKind.Sector) line.StrokeDashArray = [3, 2];
         line.Points.Add(p);
 
         var draft = new InkStroke
@@ -2303,11 +2480,35 @@ public sealed partial class AnnotationCanvasWindow : Window
             BaseThickness = _shapeThickness,
             Kind = PenKind.Hard,
             Color = _penColor,
-            Shape = _shapeKind
+            Shape = _shapeKind,
+            LineStyle = _shapeLineStyle
         };
         draft.Points.Add(p);
         draft.MinX = draft.MaxX = p.X;
         draft.MinY = draft.MaxY = p.Y;
+
+        // 立体图形的隐藏棱、双支曲线的第二段，都借用这条伴生折线
+        if (IsSolidShape(_shapeKind) || ShapeBranches.HasSecondBranch(_shapeKind))
+        {
+            var secondLine = new Polyline
+            {
+                Stroke = new SolidColorBrush(_penColor),
+                StrokeThickness = _shapeThickness,
+                Opacity = StrokeOpacity,
+                StrokeLineJoin = PenLineJoin.Round,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                IsHitTestVisible = false
+            };
+            if (IsSolidShape(_shapeKind)) secondLine.StrokeDashArray = [4, 3];
+            draft.HiddenVisual = secondLine;
+            InkLayer.Children.Add(secondLine);
+        }
+
+        // 多步图形的过程提示：立体先拖底面，圆弧/扇形以按下点为圆心调范围
+        if (IsSolidShape(_shapeKind)) ShowShapeBar("第 1 步 · 拖出底面范围", ShapeTitle(_shapeKind));
+        else if (_shapeKind is ShapeKind.Arc or ShapeKind.Sector)
+            ShowShapeBar("第 1 步 · 拖出虚线圆确定半径", ShapeTitle(_shapeKind));
 
         InkLayer.Children.Add(line);
         return draft;
@@ -2317,22 +2518,204 @@ public sealed partial class AnnotationCanvasWindow : Window
     private void UpdateShapeDraft(PointerSession session, Point end)
     {
         var draft = session.ShapeDraft!;
-        var line = (Polyline)draft.Visual;
+        var points = BuildDraftPoints(draft.Shape, session.ShapeStart, end, GeometrySettings.PolygonSides);
+        var branch = ShapeBranches.HasSecondBranch(draft.Shape)
+            ? BuildBranchPoints(draft.Shape, session.ShapeStart, end)
+            : null;
+        ApplyDraftPoints(draft, points, branch);
+    }
 
-        var points = BuildShapePoints(draft.Shape, session.ShapeStart, end);
+    // ── 几何绘制确认：立体分两步，其余图形画完先预览再确认 ──
+
+    private static bool IsSolidShape(ShapeKind kind)
+        => kind is ShapeKind.Cube or ShapeKind.Cuboid or ShapeKind.Cylinder or ShapeKind.Cone
+            or ShapeKind.Prism or ShapeKind.Pyramid;
+
+    private static bool IsMultiStepShape(ShapeKind kind)
+        => IsSolidShape(kind) || kind is ShapeKind.Arc or ShapeKind.Sector;
+
+    private string ShapeTitle(ShapeKind kind)
+    {
+        foreach (var option in GeometrySettings.CommonShapes)
+            if (option.Kind == kind) return option.Name;
+        foreach (var option in GeometrySettings.SolidShapes)
+            if (option.Kind == kind) return option.Name;
+        foreach (var option in GeometrySettings.CoordinateShapes)
+            if (option.Kind == kind) return option.Name;
+        return "图形";
+    }
+
+    private void ShowShapeBar(string step, string title)
+    {
+        ShapeConfirmStep.Text = step;
+        ShapeConfirmStep.Visibility = string.IsNullOrEmpty(step) ? Visibility.Collapsed : Visibility.Visible;
+        ShapeConfirmTitle.Text = title;
+        ShapeConfirmBar.Visibility = Visibility.Visible;
+    }
+
+    private void HideShapeBar()
+    {
+        if (ShapeConfirmBar is not null) ShapeConfirmBar.Visibility = Visibility.Collapsed;
+    }
+
+    private void EnterShapeConfirmPhase()
+    {
+        if (_shapePending is null)
+        {
+            _shapePhase = ShapePhase.None;
+            HideShapeBar();
+            return;
+        }
+
+        _shapePhase = ShapePhase.Confirm;
+        string style = _shapePending.LineStyle switch
+        {
+            ShapeLineStyle.Dash => "虚线",
+            ShapeLineStyle.Dot => "点划线",
+            _ => "实线"
+        };
+        ShowShapeBar($"粗细 {_shapePending.BaseThickness:0.#} · {style}", $"确认绘制 {ShapeTitle(_shapePending.Shape)}");
+    }
+
+    private void UpdatePendingSolid(Point pointer)
+    {
+        if (_shapePending is not { } draft || _pendingBasePoints.Length < 2) return;
+        double baseY = (_pendingBasePoints.Min(p => p.Y) + _pendingBasePoints.Max(p => p.Y)) / 2;
+        double delta = pointer.Y - baseY;
+        if (Math.Abs(delta) < GeometrySolidParts.MinHeight)
+            delta = delta > 0 ? GeometrySolidParts.MinHeight : -GeometrySolidParts.MinHeight;
+        // 正方体：高度锁定为底面边长，上下拖只切换正立/倒立
+        if (draft.Shape == ShapeKind.Cube)
+            delta = Math.Sign(delta) * GeometrySolidParts.CubeEdgeLength(_pendingBasePoints);
+
+        var (visible, hidden) = GeometrySolidParts.Build(
+            draft.Shape, _pendingBasePoints, delta, GeometrySettings.PolygonSides);
+        ApplyDraftPoints(draft, visible, hidden);
+    }
+
+    private void BeginArcSweep(Point pointer)
+    {
+        if (_shapePending is not { } draft) return;
+        ClearAngleOverlay();
+        _pendingStartAngle = AngleDegrees(_pendingCenter, pointer);
+        _pendingLastAngle = _pendingStartAngle;
+        _pendingSweep = 0;
+
+        var line = (Polyline)draft.Visual;
+        var dash = GeometryShapeStyle.DashArray(draft.Shape, draft.LineStyle);
+        if (dash is null) line.StrokeDashArray?.Clear();
+        else line.StrokeDashArray = dash;
+
+        if (draft.Shape == ShapeKind.Sector)
+        {
+            _angleMarker = new Polyline
+            {
+                Stroke = new SolidColorBrush(draft.Color),
+                StrokeThickness = 1.4,
+                StrokeLineJoin = PenLineJoin.Round,
+                IsHitTestVisible = false
+            };
+            InkLayer.Children.Add(_angleMarker);
+        }
+        UpdatePendingArc(pointer);
+    }
+
+    private void UpdatePendingArc(Point pointer)
+    {
+        if (_shapePending is not { } draft) return;
+        double angle = AngleDegrees(_pendingCenter, pointer);
+        double delta = (angle - _pendingLastAngle + 540) % 360 - 180;
+        _pendingSweep = Math.Clamp(_pendingSweep + delta, -360, 360);
+        _pendingLastAngle = angle;
+        ApplyDraftPoints(draft, BuildArcSweepPoints(
+            _pendingCenter, _pendingRadius, _pendingStartAngle, _pendingSweep, draft.Shape == ShapeKind.Sector));
+
+        if (draft.Shape != ShapeKind.Sector || _angleMarker is null) return;
+        double markerRadius = Math.Clamp(_pendingRadius * 0.24, 16, 36);
+        var markerPoints = BuildAngleMarkerPoints(
+            _pendingCenter, markerRadius, _pendingStartAngle, _pendingSweep);
+        _angleMarker.Points.Clear();
+        foreach (var point in markerPoints) _angleMarker.Points.Add(point);
+
+        double middle = (_pendingStartAngle + _pendingSweep / 2) * Math.PI / 180;
+        double labelRadius = markerRadius + 26;
+        double x = _pendingCenter.X + Math.Cos(middle) * labelRadius;
+        double y = _pendingCenter.Y + Math.Sin(middle) * labelRadius;
+        ShapeAngleLabel.Text = FormatAngle(_pendingSweep);
+        ShapeAngleLabel.Margin = new Thickness(
+            Math.Clamp(x - 34, 8, Math.Max(8, Root.ActualWidth - 120)),
+            Math.Clamp(y - 12, 8, Math.Max(8, Root.ActualHeight - 36)), 0, 0);
+        ShapeAngleLabel.Visibility = Visibility.Visible;
+    }
+
+    private void ClearAngleOverlay()
+    {
+        if (_angleMarker is not null)
+        {
+            InkLayer.Children.Remove(_angleMarker);
+            _angleMarker = null;
+        }
+        if (ShapeAngleLabel is not null) ShapeAngleLabel.Visibility = Visibility.Collapsed;
+    }
+
+    private static void ApplyDraftPoints(InkStroke draft, List<Point> points, List<Point>? hiddenPoints = null)
+    {
         draft.Points.Clear();
         draft.Points.AddRange(points);
         RefreshBounds(draft);
+        var line = (Polyline)draft.Visual;
         line.Points.Clear();
-        foreach (var p in points) line.Points.Add(p);
+        foreach (var point in points) line.Points.Add(point);
+
+        draft.HiddenPoints.Clear();
+        if (draft.HiddenVisual is Polyline hiddenLine)
+        {
+            hiddenLine.Points.Clear();
+            if (hiddenPoints is null) return;
+            draft.HiddenPoints.AddRange(hiddenPoints);
+            foreach (var point in hiddenPoints) hiddenLine.Points.Add(point);
+        }
     }
+
+    private void CommitPendingShape()
+    {
+        if (_shapePending is not { } draft) return;
+        _shapePending = null;
+        _shapePhase = ShapePhase.None;
+        _pendingBasePoints = [];
+        ClearAngleOverlay();
+        HideShapeBar();
+        RefreshBounds(draft);
+        _strokes.Add(draft);
+        _redo.Clear();
+        _undo.Push(new EditAction(() => DetachStroke(draft), () => AttachStroke(draft)));
+        UpdateHistoryButtons();
+    }
+
+    private void CancelPendingShape()
+    {
+        if (_shapePending is { } draft)
+        {
+            InkLayer.Children.Remove(draft.Visual);
+            if (draft.HiddenVisual is { } hidden) InkLayer.Children.Remove(hidden);
+        }
+        _shapePending = null;
+        _shapePhase = ShapePhase.None;
+        _pendingBasePoints = [];
+        ClearAngleOverlay();
+        HideShapeBar();
+    }
+
+    private void OnShapeConfirmOk(object sender, RoutedEventArgs e) => CommitPendingShape();
+
+    private void OnShapeConfirmCancel(object sender, RoutedEventArgs e) => CancelPendingShape();
 
     // ── 图形轮廓点生成：相邻点间距 ≤ ShapeSampleStep，保证橡皮命中判定准确 ──
 
     private const double ShapeSampleStep = 6;
 
     /// <summary>按图形类型生成密化轮廓点（间距 ≤ ShapeSampleStep），供渲染与橡皮命中判定复用。</summary>
-    private static List<Point> BuildShapePoints(ShapeKind kind, Point a, Point b)
+    internal static List<Point> BuildShapePoints(ShapeKind kind, Point a, Point b)
     {
         switch (kind)
         {
@@ -2368,21 +2751,498 @@ public sealed partial class AnnotationCanvasWindow : Window
             }
 
             case ShapeKind.Circle:
-            {
-                double r = Distance(a, b);
-                return EllipsePoints(a, r, r);
-            }
+                return EllipsePoints(a, Distance(a, b), Distance(a, b));
 
             case ShapeKind.Ellipse:
+                return EllipsePoints(new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2),
+                    Math.Abs(b.X - a.X) / 2, Math.Abs(b.Y - a.Y) / 2);
+
+            case ShapeKind.Parallelogram:
             {
-                var center = new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2);
-                return EllipsePoints(center, Math.Abs(b.X - a.X) / 2, Math.Abs(b.Y - a.Y) / 2);
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                double offset = (x2 - x1) * 0.22;
+                return DensifyPath(
+                    [new Point(x1 + offset, y1), new Point(x2, y1),
+                        new Point(x2 - offset, y2), new Point(x1, y2)], closed: true);
             }
 
-            default: // Line
+            case ShapeKind.Diamond:
+            {
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                double midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
+                return DensifyPath(
+                    [new Point(midX, y1), new Point(x2, midY),
+                        new Point(midX, y2), new Point(x1, midY)], closed: true);
+            }
+
+            case ShapeKind.Trapezoid:
+            {
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                double inset = (x2 - x1) * 0.22;
+                return DensifyPath(
+                    [new Point(x1 + inset, y1), new Point(x2 - inset, y1),
+                        new Point(x2, y2), new Point(x1, y2)], closed: true);
+            }
+
+            case ShapeKind.RegularPolygon:
+            {
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                var center = new Point((x1 + x2) / 2, (y1 + y2) / 2);
+                double rx = (x2 - x1) / 2, ry = (y2 - y1) / 2;
+                var vertices = new List<Point>();
+                for (int i = 0; i < 6; i++)
+                {
+                    double angle = (-90 + i * 60) * Math.PI / 180;
+                    vertices.Add(new Point(center.X + rx * Math.Cos(angle), center.Y + ry * Math.Sin(angle)));
+                }
+                return DensifyPath(vertices, closed: true);
+            }
+
+            case ShapeKind.Arc:
+            {
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                return EllipseArcPoints(new Point((x1 + x2) / 2, y2),
+                    (x2 - x1) / 2, y2 - y1, 180, 360);
+            }
+
+            case ShapeKind.Sector:
+            {
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                var center = new Point(x1, y2);
+                var points = new List<Point> { center };
+                points.AddRange(EllipseArcPoints(center, x2 - x1, y2 - y1, -90, 0));
+                points.Add(center);
+                return EnsureDensity(points);
+            }
+
+            case ShapeKind.Prism:
+            case ShapeKind.Pyramid:
+            {
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                var basePoints = BuildFootprintPoints(kind,
+                    new Point(x1, y1 + (y2 - y1) * 0.45), new Point(x2, y2));
+                return BuildSolidFromBase(kind, basePoints, (y2 - y1) * 0.55);
+            }
+
+            case ShapeKind.Cube:
+            case ShapeKind.Cuboid:
+            {
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                if (kind == ShapeKind.Cube)
+                {
+                    double size = Math.Min(x2 - x1, y2 - y1);
+                    double midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
+                    x1 = midX - size / 2; x2 = midX + size / 2;
+                    y1 = midY - size / 2; y2 = midY + size / 2;
+                }
+                double dx = (x2 - x1) * 0.22, dy = (y2 - y1) * 0.18;
+                var frontA = new Point(x1, y1 + dy);
+                var frontB = new Point(x2 - dx, y1 + dy);
+                var frontC = new Point(x2 - dx, y2);
+                var frontD = new Point(x1, y2);
+                var backA = new Point(x1 + dx, y1);
+                var backB = new Point(x2, y1);
+                var backC = new Point(x2, y2 - dy);
+                var backD = new Point(x1 + dx, y2 - dy);
+                // 沿真实棱线重复经过个别边，避免多条子路径之间出现额外连接线。
+                return DensifyPath(
+                    [frontA, frontB, backB, backC, frontC, frontD, frontA,
+                        backA, backB, backC, backD, backA, backD, frontD, frontC, frontB], closed: false);
+            }
+
+            case ShapeKind.Cylinder:
+            {
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                double rx = (x2 - x1) / 2, ry = Math.Max(1, (y2 - y1) * 0.14);
+                double midX = (x1 + x2) / 2;
+                var points = EllipseArcPoints(new Point(midX, y1 + ry), rx, ry, 180, 540);
+                points.Add(new Point(x1, y2 - ry));
+                points.AddRange(EllipseArcPoints(new Point(midX, y2 - ry), rx, ry, 180, 0));
+                points.Add(new Point(x2, y1 + ry));
+                return EnsureDensity(points);
+            }
+
+            case ShapeKind.Cone:
+            {
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                double rx = (x2 - x1) / 2, ry = Math.Max(1, (y2 - y1) * 0.14);
+                double midX = (x1 + x2) / 2;
+                var apex = new Point(midX, y1);
+                var points = new List<Point> { apex, new Point(x1, y2 - ry) };
+                points.AddRange(EllipseArcPoints(new Point(midX, y2 - ry), rx, ry, 180, 0));
+                points.Add(apex);
+                return EnsureDensity(points);
+            }
+
+            case ShapeKind.CoordinateAxes:
+            {
+                // 两根数轴在中心直角交叉成四象限：横轴向右出箭、纵轴向上出箭，每段只描一次
+                ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+                double cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+                var origin = new Point(cx, cy);
+                var left = new Point(x1, cy);
+                var right = new Point(x2, cy);
+                var bottom = new Point(cx, y2);
+                var top = new Point(cx, y1);
+
+                var points = DensifySegment(bottom, top);
+                points.AddRange(ArrowWingsOnly(bottom, top));
+                points.AddRange(DensifySegment(top, origin).Skip(1));
+                points.AddRange(DensifySegment(origin, left).Skip(1));
+                points.AddRange(DensifySegment(left, origin).Skip(1));
+                points.AddRange(DensifySegment(origin, right).Skip(1));
+                points.AddRange(ArrowWingsOnly(origin, right));
+                return points;
+            }
+
+            case ShapeKind.NumberAxis:
+            {
+                // 数轴方向完全由拖拽决定，箭头落在终点
+                var points = DensifySegment(a, b);
+                points.AddRange(ArrowWingsOnly(a, b));
+                return points;
+            }
+
+            case ShapeKind.CoordinateGrid:
+                return BuildGridPoints(a, b);
+
+            case ShapeKind.PointMarker:
+                return BuildPointMarkerPoints(a, b);
+
+            case ShapeKind.Parabola:
+                return SampleCurve(a, b, t => t * t, -1, 1, 0, 1);
+
+            case ShapeKind.SineCurve:
+                return SampleCurve(a, b, Math.Sin, -2 * Math.PI, 2 * Math.PI, -1, 1);
+
+            case ShapeKind.CosineCurve:
+                return SampleCurve(a, b, Math.Cos, -2 * Math.PI, 2 * Math.PI, -1, 1);
+
+            case ShapeKind.TangentCurve:
+                return SampleCurve(a, b, Math.Tan, -1.35, 1.35, -4, 4);
+
+            case ShapeKind.InverseProportion:
+                return SampleCurve(a, b, t => 1 / t, 0.14, 1, -8, 8);
+
+            case ShapeKind.Hyperbola:
+                return BuildHyperbolaPoints(a, b, left: false);
+
+            case ShapeKind.ExponentialCurve:
+                return SampleCurve(a, b, Math.Exp, -2.4, 2.4, Math.Exp(-2.4), Math.Exp(2.4));
+
+            case ShapeKind.LogarithmCurve:
+                return SampleCurve(a, b, Math.Log, 0.1, 6.6, Math.Log(0.1), Math.Log(6.6));
+
+            case ShapeKind.FunctionPlot:
+                // 定义域由「设置 - 组件 - 批注 - 轻白板 - 函数定义域」决定
+                return SampleCurve(a, b, FunctionFormula.Evaluate,
+                    AppSettings.FunctionDomainXMin, AppSettings.FunctionDomainXMax,
+                    AppSettings.FunctionDomainYMin, AppSettings.FunctionDomainYMax);
+
+            default: // Line / DashedLine
                 return DensifySegment(a, b);
         }
     }
+
+    /// <summary>开放（线性）箭头：两条翼线从箭尖折回，不使用实心三角。</summary>
+    private static List<Point> ArrowWingsOnly(Point from, Point tip)
+    {
+        double length = Distance(from, tip);
+        var (_, wingA, wingB) = ArrowWings(from, tip, Math.Clamp(length * 0.14, 9, 15));
+        var points = DensifySegment(tip, wingA);
+        points.AddRange(DensifySegment(wingA, tip).Skip(1));
+        points.AddRange(DensifySegment(tip, wingB).Skip(1));
+        return points;
+    }
+
+    /// <summary>把函数曲线按 x∈[xMin,xMax]、y∈[yMin,yMax] 映射进拖拽矩形。</summary>
+    private static List<Point> SampleCurve(
+        Point a, Point b, Func<double, double> function,
+        double xMin, double xMax, double yMin, double yMax, int steps = 96)
+    {
+        ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+        var points = new List<Point>(steps + 1);
+        for (int i = 0; i <= steps; i++)
+        {
+            double t = xMin + (xMax - xMin) * i / steps;
+            double value = function(t);
+            if (double.IsNaN(value) || double.IsInfinity(value)) continue;
+            double u = (t - xMin) / (xMax - xMin);
+            double v = Math.Clamp((value - yMin) / (yMax - yMin), -0.5, 1.5);
+            points.Add(new Point(x1 + (x2 - x1) * u, y2 - (y2 - y1) * v));
+        }
+        return points;
+    }
+
+    /// <summary>函数图像的第二段（反比例 / 双曲线的另一支）。</summary>
+    internal static List<Point> BuildBranchPoints(ShapeKind kind, Point a, Point b)
+    {
+        return kind switch
+        {
+            ShapeKind.InverseProportion => SampleCurve(a, b, t => 1 / t, -1, -0.14, -8, 8),
+            ShapeKind.Hyperbola => BuildHyperbolaPoints(a, b, left: true),
+            _ => []
+        };
+    }
+
+    private static List<Point> BuildHyperbolaPoints(Point a, Point b, bool left)
+    {
+        ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+        var points = new List<Point>(91);
+        for (int i = 0; i <= 90; i++)
+        {
+            double t = -1.75 + 3.5 * i / 90.0;
+            double x = (left ? -1 : 1) * Math.Cosh(t);
+            double y = Math.Sinh(t);
+            double u = (x + 2.9) / 5.8;
+            double v = (y + 2.4) / 4.8;
+            points.Add(new Point(x1 + (x2 - x1) * u, y2 - (y2 - y1) * v));
+        }
+        return points;
+    }
+
+    /// <summary>坐标网格：4×4 方格，跳线都沿边框走，不会多出斜线。</summary>
+    private static List<Point> BuildGridPoints(Point a, Point b)
+    {
+        ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+        var points = new List<Point>();
+        for (int i = 0; i <= 4; i++)
+        {
+            double x = x1 + (x2 - x1) * i / 4.0;
+            points.AddRange(DensifySegment(new Point(x, y1), new Point(x, y2)));
+            points.AddRange(DensifySegment(new Point(x, y2), new Point(x, y1)).Skip(1));
+            double y = y1 + (y2 - y1) * i / 4.0;
+            points.AddRange(DensifySegment(new Point(x1, y), new Point(x2, y)));
+            points.AddRange(DensifySegment(new Point(x2, y), new Point(x1, y)).Skip(1));
+        }
+        return points;
+    }
+
+    /// <summary>坐标点：小圆点 + 上方一小段竖线，便于在轴上做标记。</summary>
+    private static List<Point> BuildPointMarkerPoints(Point a, Point b)
+    {
+        ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+        var center = new Point((x1 + x2) / 2, (y1 + y2) / 2);
+        var points = EllipsePoints(center, 4, 4);
+        double tick = Math.Min(18, Math.Max(8, (y2 - y1) / 2));
+        var tickTop = new Point(center.X, center.Y - 4 - tick);
+        points.Add(new Point(center.X, center.Y - 4));
+        points.AddRange(DensifySegment(new Point(center.X, center.Y - 4), tickTop).Skip(1));
+        return points;
+    }
+
+    /// <summary>圆弧/扇形第一步：以按下点为圆心，拖出用于确定半径的虚线圆。</summary>
+    internal static List<Point> BuildBaseCirclePoints(Point center, Point pointer)
+    {
+        double radius = Math.Max(2, Distance(center, pointer));
+        return EllipsePoints(center, radius, radius);
+    }
+
+    /// <summary>第二步扫掠：startDeg 为起始半径方向，sweepDeg 可正可负，范围限制在一圈内。</summary>
+    internal static List<Point> BuildArcSweepPoints(
+        Point center, double radius, double startDeg, double sweepDeg, bool sector)
+    {
+        var arc = EllipseArcPoints(center, radius, radius, startDeg, startDeg + sweepDeg);
+        if (!sector) return arc;
+        var points = new List<Point> { center };
+        points.AddRange(arc);
+        points.Add(center);
+        return points;
+    }
+
+    internal static List<Point> BuildAngleMarkerPoints(
+        Point center, double radius, double startDeg, double sweepDeg)
+        => EllipseArcPoints(center, radius, radius, startDeg, startDeg + sweepDeg);
+
+    /// <summary>从 a 指向 b 的角度（度，0 为 +X 方向）。</summary>
+    internal static double AngleDegrees(Point a, Point b)
+        => Math.Atan2(b.Y - a.Y, b.X - a.X) * 180 / Math.PI;
+
+    /// <summary>把扫掠角格式化为度分秒，秒做四舍五入并进位。</summary>
+    internal static string FormatAngle(double sweepDeg)
+    {
+        double value = Math.Abs(sweepDeg);
+        int degrees = (int)value;
+        int totalSeconds = (int)Math.Round((value - degrees) * 3600);
+        if (totalSeconds >= 3600)
+        {
+            degrees++;
+            totalSeconds = 0;
+        }
+        int minutes = totalSeconds / 60;
+        int seconds = totalSeconds % 60;
+        return $"{degrees}°{minutes:00}′{seconds:00}″";
+    }
+
+    /// <summary>立体底面：正方体/长方体为平行四边形，圆柱/圆锥为椭圆，棱柱/棱锥为正多边形。</summary>
+    internal static List<Point> BuildFootprintPoints(ShapeKind kind, Point a, Point b, int sides = 4)
+    {
+        ShapeBounds(a, b, out double x1, out double y1, out double x2, out double y2);
+        var center = new Point((x1 + x2) / 2, (y1 + y2) / 2);
+        double rx = Math.Max(2, (x2 - x1) / 2), ry = Math.Max(2, (y2 - y1) / 2);
+
+        if (kind is ShapeKind.Cylinder or ShapeKind.Cone)
+            return EllipsePoints(center, rx, ry);
+
+        if (kind is ShapeKind.Prism or ShapeKind.Pyramid)
+        {
+            var polygon = RegularBaseVertices(center, rx, ry, sides);
+            polygon.Add(polygon[0]);
+            return polygon;
+        }
+
+        double offset = (x2 - x1) * 0.22;
+        return
+        [
+            new Point(x1 + offset, y1), new Point(x2, y1),
+            new Point(x2 - offset, y2), new Point(x1, y2),
+            new Point(x1 + offset, y1)
+        ];
+    }
+
+    private static List<Point> RegularBaseVertices(Point center, double rx, double ry, int sides)
+    {
+        sides = Math.Clamp(sides, 3, 8);
+        var vertices = new List<Point>(sides);
+        for (int i = 0; i < sides; i++)
+        {
+            double angle = (-90 + i * 360.0 / sides) * Math.PI / 180;
+            vertices.Add(new Point(center.X + rx * Math.Cos(angle), center.Y + ry * Math.Sin(angle)));
+        }
+        return vertices;
+    }
+
+    /// <summary>按第一次拖出的真实底面拉伸立体；高度向上，底面形状与棱数保持不变。</summary>
+    internal static List<Point> BuildSolidFromBase(ShapeKind kind, IReadOnlyList<Point> basePoints, double height)
+    {
+        if (basePoints.Count < 2) return basePoints.ToList();
+        double h = Math.Max(6, Math.Abs(height));
+        var vertices = basePoints.ToList();
+        if (Distance(vertices[0], vertices[^1]) < 0.01) vertices.RemoveAt(vertices.Count - 1);
+
+        double minX = vertices.Min(p => p.X), maxX = vertices.Max(p => p.X);
+        double minY = vertices.Min(p => p.Y), maxY = vertices.Max(p => p.Y);
+        double cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+
+        if (kind is ShapeKind.Cylinder or ShapeKind.Cone)
+        {
+            double rx = Math.Max(2, (maxX - minX) / 2), ry = Math.Max(2, (maxY - minY) / 2);
+            var baseCenter = new Point(cx, cy);
+            var topCenter = new Point(cx, cy - h);
+            var baseEllipse = EllipseArcPoints(baseCenter, rx, ry, 180, 540);
+            if (kind == ShapeKind.Cone)
+            {
+                var apex = new Point(cx, cy - h);
+                baseEllipse.Add(apex);
+                baseEllipse.Add(new Point(cx + rx, cy));
+                return EnsureDensity(baseEllipse);
+            }
+
+            var cylinder = new List<Point>(baseEllipse);
+            cylinder.Add(new Point(cx - rx, cy - h));
+            cylinder.AddRange(EllipseArcPoints(topCenter, rx, ry, 180, 540));
+            cylinder.Add(new Point(cx - rx, cy));
+            cylinder.AddRange(EllipseArcPoints(baseCenter, rx, ry, 180, 360).Skip(1));
+            cylinder.Add(new Point(cx + rx, cy - h));
+            return EnsureDensity(cylinder);
+        }
+
+        if (kind == ShapeKind.Pyramid)
+        {
+            var pyramid = new List<Point>(vertices) { vertices[0] };
+            var apex = new Point(cx, cy - h);
+            pyramid.Add(apex);
+            for (int i = 1; i < vertices.Count; i++)
+            {
+                pyramid.Add(vertices[i]);
+                pyramid.Add(apex);
+            }
+            return EnsureDensity(pyramid);
+        }
+
+        // 正方体、长方体、棱柱：底面闭合 → 顶面闭合 → 其余侧棱（必要边无痕重描）。
+        var top = vertices.Select(p => new Point(p.X, p.Y - h)).ToArray();
+        var prism = new List<Point>(vertices) { vertices[0], top[0] };
+        for (int i = 1; i < top.Length; i++) prism.Add(top[i]);
+        prism.Add(top[0]);
+        for (int i = 1; i < vertices.Count; i++)
+        {
+            prism.Add(top[i]);
+            prism.Add(vertices[i]);
+            prism.Add(top[i]);
+        }
+        return EnsureDensity(prism);
+    }
+
+    /// <summary>立体图形：底面范围由第一步确定，height 为第二步的净高度。</summary>
+    internal static List<Point> BuildSolidPoints(ShapeKind kind, double x1, double x2, double bottom, double height)
+    {
+        double width = Math.Max(6, x2 - x1);
+        double h = Math.Max(6, height);
+        double cx = (x1 + x2) / 2;
+        double top = bottom - h;
+
+        switch (kind)
+        {
+            case ShapeKind.Cylinder:
+            {
+                double rx = width / 2;
+                double ry = Math.Max(2, width * 0.14);
+                var topCenter = new Point(cx, top);
+                var bottomCenter = new Point(cx, bottom);
+                // 顶面整椭圆 + 两侧母线 + 底面整椭圆，透视图上下缘都完整
+                var cylinder = EllipseArcPoints(topCenter, rx, ry, 0, 360);
+                cylinder.AddRange(DensifySegment(new Point(cx + rx, top), new Point(cx + rx, bottom)).Skip(1));
+                cylinder.AddRange(EllipseArcPoints(bottomCenter, rx, ry, 0, 360));
+                cylinder.AddRange(DensifySegment(new Point(cx - rx, bottom), new Point(cx - rx, top)).Skip(1));
+                return EnsureDensity(cylinder);
+            }
+
+            case ShapeKind.Cone:
+            {
+                double rx = width / 2;
+                double ry = Math.Max(2, width * 0.14);
+                var apex = new Point(cx, top);
+                var leftBase = new Point(cx - rx, bottom);
+                var rightBase = new Point(cx + rx, bottom);
+                // 尖顶 → 左母线 → 底面整椭圆（透视图）→ 回尖顶 → 右母线
+                var cone = new List<Point> { apex };
+                cone.AddRange(DensifySegment(apex, leftBase).Skip(1));
+                cone.AddRange(EllipseArcPoints(new Point(cx, bottom), rx, ry, 180, 540));
+                cone.AddRange(DensifySegment(leftBase, apex).Skip(1));
+                cone.AddRange(DensifySegment(apex, rightBase).Skip(1));
+                return EnsureDensity(cone);
+            }
+        }
+
+        // 正方体/长方体：正面矩形 + 右上偏移的背面，按真实棱线依次连接。
+        double dx = width * 0.18;
+        double dy = Math.Min(h * 0.28, width * 0.22);
+        var frontA = new Point(x1, top + dy);
+        var frontB = new Point(x2 - dx, top + dy);
+        var frontC = new Point(x2 - dx, bottom);
+        var frontD = new Point(x1, bottom);
+        var backA = new Point(x1 + dx, top);
+        var backB = new Point(x2, top);
+        var backC = new Point(x2, bottom - dy);
+        var backD = new Point(x1 + dx, bottom - dy);
+        // 依次画正面、背面与四条深度棱；个别边会被无痕重描一次，保证 12 条棱一条不缺。
+        return DensifyPath(
+            [frontA, frontB, frontC, frontD, frontA,
+                backA, backB, backC, backD, backA,
+                backB, frontB, frontC, backC, backD, frontD],
+            closed: false);
+    }
+
+    /// <summary>草稿预览：圆弧/扇形先画虚线圆，立体先画底面，其余沿用单次拖动图形。</summary>
+    internal static List<Point> BuildDraftPoints(ShapeKind kind, Point a, Point b, int sides = 4) => kind switch
+    {
+        ShapeKind.Arc or ShapeKind.Sector => BuildBaseCirclePoints(a, b),
+        ShapeKind.Cube or ShapeKind.Cuboid or ShapeKind.Cylinder or ShapeKind.Cone
+            or ShapeKind.Prism or ShapeKind.Pyramid
+            => BuildFootprintPoints(kind, a, b, sides),
+        _ => BuildShapePoints(kind, a, b)
+    };
 
     /// <summary>计算两点确定的矩形包围盒。</summary>
     private static void ShapeBounds(Point a, Point b, out double x1, out double y1, out double x2, out double y2)
@@ -2427,26 +3287,36 @@ public sealed partial class AnnotationCanvasWindow : Window
         return points;
     }
 
-    /// <summary>给线段末尾补上箭头两翼（翼长随杆身长度在 8~16 间伸缩）。</summary>
+    /// <summary>给线段末尾补上箭头两翼：杆身画到箭尖，两翼从箭尖折回，任意倾角都保持对称。</summary>
     private static List<Point> AppendHead(List<Point> shaft, Point a, Point b)
     {
-        shaft.Add(WingPoint(b, a, 25));
+        double length = Math.Clamp(Distance(a, b) * 0.28, 8, 16);
+        var (_, wing1, wing2) = ArrowWings(a, b, length);
         shaft.Add(b);
-        shaft.Add(WingPoint(b, a, -25));
+        shaft.Add(wing1);
+        shaft.Add(b);
+        shaft.Add(wing2);
         return shaft;
     }
 
-    /// <summary>箭头一翼的端点：tip 为箭尖，from 决定朝向，angle 为相对箭杆的偏角。</summary>
-    private static Point WingPoint(Point tip, Point from, double angleDeg)
+    /// <summary>箭头几何：翼长固定、两翼对称张开 30°，杆身停在翼根处。</summary>
+    private static (Point BaseCenter, Point WingA, Point WingB) ArrowWings(Point from, Point tip, double length)
     {
         var dir = Unit(from, tip);
-        double length = Math.Clamp(Distance(from, tip) * 0.3, 8, 16);
-        double angle = angleDeg * Math.PI / 180;
-        double cos = Math.Cos(angle), sin = Math.Sin(angle);
-        double bx = -dir.X, by = -dir.Y;
-        return new Point(
-            tip.X + (bx * cos - by * sin) * length,
-            tip.Y + (bx * sin + by * cos) * length);
+        var normal = new Point(-dir.Y, dir.X);
+        var baseCenter = new Point(tip.X - dir.X * length, tip.Y - dir.Y * length);
+        double half = length * 0.52;
+        return (baseCenter,
+            new Point(baseCenter.X + normal.X * half, baseCenter.Y + normal.Y * half),
+            new Point(baseCenter.X - normal.X * half, baseCenter.Y - normal.Y * half));
+    }
+
+    /// <summary>只追加箭头（不含杆身），用于坐标轴四个方向。</summary>
+    private static List<Point> ArrowOnly(Point from, Point tip)
+    {
+        double length = Math.Clamp(Distance(from, tip) * 0.12, 8, 16);
+        var (baseCenter, wingA, wingB) = ArrowWings(from, tip, length);
+        return [baseCenter, wingA, tip, wingB];
     }
 
     /// <summary>圆角矩形轮廓：四个 90° 圆角圆弧 + 直边密化，半径随尺寸自适应（≤10）。</summary>
@@ -2490,6 +3360,23 @@ public sealed partial class AnnotationCanvasWindow : Window
         {
             double t = 2 * Math.PI * i / n;
             points.Add(new Point(center.X + rx * Math.Cos(t), center.Y + ry * Math.Sin(t)));
+        }
+        return points;
+    }
+
+    /// <summary>椭圆弧采样：支持反向角度（如圆柱底部的前半弧），并保证端点精确。</summary>
+    private static List<Point> EllipseArcPoints(
+        Point center, double rx, double ry, double fromDeg, double toDeg)
+    {
+        rx = Math.Max(rx, 0.5);
+        ry = Math.Max(ry, 0.5);
+        double sweep = Math.Abs(toDeg - fromDeg);
+        int count = Math.Max(8, (int)(Math.PI * Math.Max(rx, ry) * sweep / 180 / ShapeSampleStep));
+        var points = new List<Point>(count + 1);
+        for (int i = 0; i <= count; i++)
+        {
+            double angle = (fromDeg + (toDeg - fromDeg) * i / count) * Math.PI / 180;
+            points.Add(new Point(center.X + rx * Math.Cos(angle), center.Y + ry * Math.Sin(angle)));
         }
         return points;
     }
@@ -2575,6 +3462,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         _undo.Push(new EditAction(
             () => DetachStroke(stroke),
             () => AttachStroke(stroke)));
+        UpdateHistoryButtons();
         return stroke;
     }
 
@@ -2921,6 +3809,26 @@ public sealed partial class AnnotationCanvasWindow : Window
         if (!_sessions.TryGetValue(e.Pointer.PointerId, out var session))
         {
             UpdateEraserVisual(p, e.OriginalSource);
+            if (_shapePhase == ShapePhase.SolidHeight && _shapePending?.Shape == ShapeKind.Cube)
+                UpdatePendingSolid(p);
+            return;
+        }
+
+        if (session.ArcSweeping)
+        {
+            UpdatePendingArc(p);
+            return;
+        }
+
+        if (session.Selecting)
+        {
+            UpdateSelectGesture(p);
+            return;
+        }
+
+        if (session.HeightSizing)
+        {
+            UpdatePendingSolid(p);
             return;
         }
 
@@ -3020,11 +3928,34 @@ public sealed partial class AnnotationCanvasWindow : Window
     /// 点一下不拖则补一个极短线段显示为圆点；几何图形太短视为误触直接丢弃。</summary>
     private void FinishSession(PointerSession session)
     {
+        // 选择手势：框选结束或变换落笔
+        if (session.Selecting)
+        {
+            session.Selecting = false;
+            FinishSelectGesture();
+            return;
+        }
+
         // 贴边画线结束：复位吸附状态并隐藏长度读数（草稿按下方图形流程提交）
         if (session.SnapActive)
         {
             session.SnapActive = false;
             HideSnapLabel();
+        }
+
+        if (session.ArcSweeping)
+        {
+            session.ArcSweeping = false;
+            EnterShapeConfirmPhase();
+            return;
+        }
+
+        if (session.HeightSizing)
+        {
+            session.HeightSizing = false;
+            // 立体：第二步松手即成形，不再弹确认条
+            CommitPendingShape();
+            return;
         }
 
         if (session.ShapeDraft is not null)
@@ -3035,15 +3966,31 @@ public sealed partial class AnnotationCanvasWindow : Window
             if (ShapeExtent(draft) < 3)
             {
                 InkLayer.Children.Remove(draft.Visual);
+                if (draft.HiddenVisual is { } rejected) InkLayer.Children.Remove(rejected);
+            }
+            else if (draft.Shape is ShapeKind.Arc or ShapeKind.Sector)
+            {
+                // 第一步只保留虚线圆，松手后停顿，等待第二次按下扫掠
+                _shapePending = draft;
+                _shapePhase = ShapePhase.ArcSweep;
+                _pendingCenter = session.ShapeStart;
+                _pendingRadius = Math.Max(2, (draft.MaxX - draft.MinX) / 2);
+                ShowShapeBar("第 2 步 · 按下并旋转确定圆弧范围", ShapeTitle(draft.Shape));
+            }
+            else if (IsSolidShape(draft.Shape))
+            {
+                // 立体：保留真实底面，第二次拖动整体拉伸高度
+                _shapePending = draft;
+                _shapePhase = ShapePhase.SolidHeight;
+                _pendingBasePoints = draft.Points.ToArray();
+                ShowShapeBar("第 2 步 · 按住并拖动确定高度", ShapeTitle(draft.Shape));
             }
             else
             {
-                RefreshBounds(draft);
-                _strokes.Add(draft);
-                _redo.Clear();
-                _undo.Push(new EditAction(
-                    () => DetachStroke(draft),
-                    () => AttachStroke(draft)));
+                _shapePending = draft;
+                // 函数图像：框选区域就是第二次确认，松手即成形
+                if (draft.Shape == ShapeKind.FunctionPlot) CommitPendingShape();
+                else EnterShapeConfirmPhase();
             }
         }
 
@@ -3122,6 +4069,7 @@ public sealed partial class AnnotationCanvasWindow : Window
             int visualIndex = InkLayer.Children.IndexOf(stroke.Visual);
             _strokes.RemoveAt(i);
             InkLayer.Children.Remove(stroke.Visual);
+            if (stroke.HiddenVisual is { } hiddenVisual) InkLayer.Children.Remove(hiddenVisual);
 
             // 拖动中切出来的片段再被切时，只需从片段集合里摘掉，撤销时才能还原到拖动前的状态
             if (!session.EraseFragments.Remove(stroke))
@@ -3134,13 +4082,27 @@ public sealed partial class AnnotationCanvasWindow : Window
             for (int f = 0; f < fragments.Count; f++)
             {
                 _strokes.Insert(i + f, fragments[f]);
-                if (visualIndex >= 0) InkLayer.Children.Insert(visualIndex + f, fragments[f].Visual);
-                else InkLayer.Children.Add(fragments[f].Visual);
+                int insertAt = visualIndex >= 0
+                    ? Math.Min(visualIndex + f, InkLayer.Children.Count)
+                    : InkLayer.Children.Count;
+                InkLayer.Children.Insert(insertAt, fragments[f].Visual);
                 session.EraseFragments.Add(fragments[f]);
                 session.EraseFragmentIndex[fragments[f]] = i + f;
             }
             _redo.Clear();
         }
+    }
+
+    /// <summary>擦除圆是否碰到这组采样点中的任意一个。</summary>
+    private static bool TouchedByEraser(IReadOnlyList<Point> points, Point eraser, double reach)
+    {
+        double reachSquared = reach * reach;
+        foreach (var point in points)
+        {
+            double dx = eraser.X - point.X, dy = eraser.Y - point.Y;
+            if (dx * dx + dy * dy <= reachSquared) return true;
+        }
+        return false;
     }
 
     /// <summary>按擦除圆命中判断：返回 null 表示完全没擦到；返回空列表表示整条被擦掉；
@@ -3155,6 +4117,14 @@ public sealed partial class AnnotationCanvasWindow : Window
         if (eraser.X < stroke.MinX - margin || eraser.X > stroke.MaxX + margin
             || eraser.Y < stroke.MinY - margin || eraser.Y > stroke.MaxY + margin)
             return null;
+
+        // 几何图形是一整个对象：碰到任意一段（含隐藏棱）就整块擦掉，不做断笔
+        if (stroke.Shape != ShapeKind.None)
+        {
+            bool touched = TouchedByEraser(points, eraser, session.EraseRadiusEffective + stroke.BaseThickness)
+                || TouchedByEraser(stroke.HiddenPoints, eraser, session.EraseRadiusEffective + stroke.BaseThickness);
+            return touched ? [] : null;
+        }
 
         var erased = new bool[count];
         bool hit = false;
@@ -3240,7 +4210,8 @@ public sealed partial class AnnotationCanvasWindow : Window
             BaseThickness = source.BaseThickness,
             Kind = source.Kind,
             Color = source.Color,
-            Shape = source.Shape
+            Shape = source.Shape,
+            LineStyle = source.LineStyle
         };
         fragment.Points.AddRange(points);
         fragment.HalfWidths.AddRange(halfWidths);
@@ -3248,11 +4219,9 @@ public sealed partial class AnnotationCanvasWindow : Window
 
         if (visual is Polyline line)
         {
-            // 虚线类图形的片段保持虚线样式
-            if (source.Shape is ShapeKind.DashedArrow or ShapeKind.DashedLine)
-            {
-                line.StrokeDashArray = [3, 2];
-            }
+            // 图形片段保持原线型。
+            var dash = GeometryShapeStyle.DashArray(source.Shape, source.LineStyle);
+            if (dash is not null) line.StrokeDashArray = dash;
             foreach (var p in points) line.Points.Add(p);
         }
         else
@@ -3291,6 +4260,7 @@ public sealed partial class AnnotationCanvasWindow : Window
                 foreach (var s in removed) DetachStroke(s.stroke);
                 foreach (var f in fragments) AttachStrokeAt(f.stroke, f.index);
             }));
+        UpdateHistoryButtons();
     }
 
     /// <summary>将笔迹挂回集合与画布（撤销/重做共用）：追加到顶层，用于新笔迹。</summary>
@@ -3298,6 +4268,7 @@ public sealed partial class AnnotationCanvasWindow : Window
     {
         _strokes.Add(stroke);
         InkLayer.Children.Add(stroke.Visual);
+        if (stroke.HiddenVisual is { } hidden) InkLayer.Children.Add(hidden);
     }
 
     /// <summary>将笔迹按原始下标挂回集合与画布（橡皮撤销/重做共用）：层级与擦除前一致。</summary>
@@ -3305,7 +4276,10 @@ public sealed partial class AnnotationCanvasWindow : Window
     {
         int at = Math.Min(index, _strokes.Count);
         _strokes.Insert(at, stroke);
-        InkLayer.Children.Insert(Math.Min(at, InkLayer.Children.Count), stroke.Visual);
+        int visualIndex = Math.Min(at, InkLayer.Children.Count);
+        InkLayer.Children.Insert(visualIndex, stroke.Visual);
+        if (stroke.HiddenVisual is { } hidden)
+            InkLayer.Children.Insert(Math.Min(visualIndex + 1, InkLayer.Children.Count), hidden);
     }
 
     /// <summary>从集合与画布移除笔迹（撤销/重做共用）。</summary>
@@ -3313,6 +4287,7 @@ public sealed partial class AnnotationCanvasWindow : Window
     {
         _strokes.Remove(stroke);
         InkLayer.Children.Remove(stroke.Visual);
+        if (stroke.HiddenVisual is { } hidden) InkLayer.Children.Remove(hidden);
     }
 
     /// <summary>重算笔迹采样点包围盒（点集被整体替换或收笔时使用）。</summary>
@@ -3339,7 +4314,22 @@ public sealed partial class AnnotationCanvasWindow : Window
         return Math.Sqrt(dx * dx + dy * dy);
     }
 
-    // ── 撤销 / 重做 / 清空（键盘与右键菜单共用） ──
+    // ── 撤销 / 重做 / 清空（键盘、右键菜单与工具栏按钮共用） ──
+
+    private void OnUndoClick(object sender, RoutedEventArgs e) => Undo();
+
+    private void OnRedoClick(object sender, RoutedEventArgs e) => Redo();
+
+    /// <summary>撤销/重做按钮只在画笔工具下展开，并按历史栈启用。</summary>
+    private void UpdateHistoryButtons()
+    {
+        if (UndoButton is null || RedoButton is null) return;
+        var visibility = _tool == AnnotationTool.Pen ? Visibility.Visible : Visibility.Collapsed;
+        UndoButton.Visibility = visibility;
+        RedoButton.Visibility = visibility;
+        UndoButton.IsEnabled = _undo.Count > 0;
+        RedoButton.IsEnabled = _redo.Count > 0;
+    }
 
     /// <summary>撤销上一步编辑操作。</summary>
     public void Undo()
@@ -3350,6 +4340,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         var action = _undo.Pop();
         action.Undo();
         _redo.Push(action);
+        UpdateHistoryButtons();
     }
 
     /// <summary>重做上一步撤销的操作。</summary>
@@ -3361,6 +4352,7 @@ public sealed partial class AnnotationCanvasWindow : Window
         var action = _redo.Pop();
         action.Redo();
         _undo.Push(action);
+        UpdateHistoryButtons();
     }
 
     /// <summary>清空所有笔迹与撤销/重做栈（视为开启新的一页）。</summary>
@@ -3372,7 +4364,9 @@ public sealed partial class AnnotationCanvasWindow : Window
         _laserStrokes.Clear();
         _undo.Clear();
         _redo.Clear();
+        ClearSelection();
         InkLayer.Children.Clear();
+        UpdateHistoryButtons();
     }
 
     // ── 快捷键（需窗口为前台，点击画布即可） ──
@@ -3384,8 +4378,15 @@ public sealed partial class AnnotationCanvasWindow : Window
         AddAccelerator(VirtualKey.Y, VirtualKeyModifiers.Control, Redo);
         AddAccelerator(VirtualKey.Z, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, Redo);
         AddAccelerator(VirtualKey.Delete, VirtualKeyModifiers.Control, ClearAll);
-        AddAccelerator(VirtualKey.Escape, VirtualKeyModifiers.None,
-            () => ExitRequested?.Invoke());
+        // Delete：删除选择工具选中的内容（没有选中时无动作）
+        AddAccelerator(VirtualKey.Delete, VirtualKeyModifiers.None, DeleteSelection);
+        AddAccelerator(VirtualKey.Escape, VirtualKeyModifiers.None, () =>
+        {
+            // 图形确认阶段先取消图形，再按一次才退出批注
+            if (_shapePhase != ShapePhase.None) CancelPendingShape();
+            else if (_selection.Count > 0) ClearSelection();
+            else ExitRequested?.Invoke();
+        });
     }
 
     /// <summary>注册单条键盘快捷键到根元素。</summary>

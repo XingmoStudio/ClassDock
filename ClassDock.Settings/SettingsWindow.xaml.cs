@@ -426,7 +426,6 @@ public sealed partial class SettingsWindow : Window
         AnnotationPage.Visibility = tag == "annotation" ? Visibility.Visible : Visibility.Collapsed;
         DebugPage.Visibility = tag == "debug" ? Visibility.Visible : Visibility.Collapsed;
         HomePage.Visibility = tag == "home" ? Visibility.Visible : Visibility.Collapsed;
-        LightBoardPage.Visibility = tag == "lightboard" ? Visibility.Visible : Visibility.Collapsed;
         PlaceholderPage.Visibility = tag is "security" or "music"
             or "timer" or "quicklaunch" or "secrandom" or "classisland" or "actions"
             ? Visibility.Visible
@@ -506,6 +505,7 @@ public sealed partial class SettingsWindow : Window
     {
         _loadingSettings = true;
         InteractionModeCombo.SelectedIndex = AppSettings.InteractionMode == AnnotationInteractionMode.Touch ? 1 : 0;
+        ToolbarOrientationCombo.SelectedIndex = AppSettings.ToolbarOrientation == AnnotationToolbarOrientation.Horizontal ? 1 : 0;
         RememberPenColorSwitch.IsOn = AppSettings.RememberPenColor;
         SampleRateCombo.SelectedIndex = AppSettings.SampleRate switch
         {
@@ -523,6 +523,12 @@ public sealed partial class SettingsWindow : Window
         };
         PenTaperSwitch.IsOn = AppSettings.PenTaperCorrection;
         SpeedEraserSwitch.IsOn = AppSettings.SpeedEraser;
+
+        FunctionDomainXMinBox.Value = AppSettings.FunctionDomainXMin;
+        FunctionDomainXMaxBox.Value = AppSettings.FunctionDomainXMax;
+        FunctionDomainYMinBox.Value = AppSettings.FunctionDomainYMin;
+        FunctionDomainYMaxBox.Value = AppSettings.FunctionDomainYMax;
+        FunctionDomainError.Visibility = Visibility.Collapsed;
 
         _loadingAppearance = true;
         AnimationLevelCombo.SelectedIndex = AppSettings.AnimationLevel == AnimationLevel.None ? 1 : 0;
@@ -1018,6 +1024,16 @@ public sealed partial class SettingsWindow : Window
         AppSettings.Save();
     }
 
+    /// <summary>批注菜单栏方向：纵向 / 横向，下次进入批注生效。</summary>
+    private void OnToolbarOrientationChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        AppSettings.ToolbarOrientation = (ToolbarOrientationCombo.SelectedItem as ComboBoxItem)?.Tag as string == "Horizontal"
+            ? AnnotationToolbarOrientation.Horizontal
+            : AnnotationToolbarOrientation.Vertical;
+        AppSettings.Save();
+    }
+
     private void OnSampleRateChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingSettings) return;
@@ -1062,6 +1078,68 @@ public sealed partial class SettingsWindow : Window
         if (_loadingSettings) return;
         AppSettings.SpeedEraser = SpeedEraserSwitch.IsOn;
         AppSettings.Save();
+    }
+
+    /// <summary>函数定义域允许的绝对值上限：超出 [-1000, +1000] 的输入会报警并回退到边界值。</summary>
+    private const double FunctionDomainLimit = 1000;
+
+    /// <summary>回写 NumberBox 时置位，避免再次触发校验。</summary>
+    private bool _syncingDomainBoxes;
+
+    /// <summary>函数定义域（轻白板）：校验范围与大小关系后写入配置，函数绘制取样直接读取。</summary>
+    private void OnFunctionDomainChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_loadingSettings || _syncingDomainBoxes) return;
+
+        double xMin = FunctionDomainXMinBox.Value;
+        double xMax = FunctionDomainXMaxBox.Value;
+        double yMin = FunctionDomainYMinBox.Value;
+        double yMax = FunctionDomainYMaxBox.Value;
+
+        if (double.IsNaN(xMin) || double.IsNaN(xMax) || double.IsNaN(yMin) || double.IsNaN(yMax))
+        {
+            ShowFunctionDomainError("定义域需要填写数字，留空无效。");
+            return;
+        }
+
+        // 越界报警：先把输入框回退到最近的边界值，避免非法值进入配置
+        if (IsDomainOutOfRange(xMin) || IsDomainOutOfRange(xMax)
+            || IsDomainOutOfRange(yMin) || IsDomainOutOfRange(yMax))
+        {
+            ShowFunctionDomainError("定义域不能超过 [-1000, +1000]，已回退到边界值。");
+            _syncingDomainBoxes = true;
+            FunctionDomainXMinBox.Value = Math.Clamp(xMin, -FunctionDomainLimit, FunctionDomainLimit);
+            FunctionDomainXMaxBox.Value = Math.Clamp(xMax, -FunctionDomainLimit, FunctionDomainLimit);
+            FunctionDomainYMinBox.Value = Math.Clamp(yMin, -FunctionDomainLimit, FunctionDomainLimit);
+            FunctionDomainYMaxBox.Value = Math.Clamp(yMax, -FunctionDomainLimit, FunctionDomainLimit);
+            _syncingDomainBoxes = false;
+            xMin = FunctionDomainXMinBox.Value;
+            xMax = FunctionDomainXMaxBox.Value;
+            yMin = FunctionDomainYMinBox.Value;
+            yMax = FunctionDomainYMaxBox.Value;
+        }
+
+        if (xMin >= xMax || yMin >= yMax)
+        {
+            ShowFunctionDomainError("定义域的最小值需要小于最大值。");
+            return;
+        }
+
+        FunctionDomainError.Visibility = Visibility.Collapsed;
+        AppSettings.FunctionDomainXMin = xMin;
+        AppSettings.FunctionDomainXMax = xMax;
+        AppSettings.FunctionDomainYMin = yMin;
+        AppSettings.FunctionDomainYMax = yMax;
+        AppSettings.Save();
+    }
+
+    private static bool IsDomainOutOfRange(double value)
+        => value < -FunctionDomainLimit || value > FunctionDomainLimit;
+
+    private void ShowFunctionDomainError(string message)
+    {
+        FunctionDomainError.Text = message;
+        FunctionDomainError.Visibility = Visibility.Visible;
     }
 
     /// <summary>按当前设置初始化外观页的主题控件。</summary>

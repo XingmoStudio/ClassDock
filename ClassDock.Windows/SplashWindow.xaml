@@ -23,7 +23,7 @@
                     Width="64"
                     Height="64"
                     HorizontalAlignment="Center"
-                    Source="Assets/AppIcon.png" />
+                    Source="/Assets/AppIcon.png" />
                 <TextBlock
                     Margin="0,14,0,0"
                     HorizontalAlignment="Center"

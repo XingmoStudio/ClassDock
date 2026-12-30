@@ -9,6 +9,37 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- 橡皮擦图形（40×40 设计尺寸）：批注与白板的擦除面板共用，
+                 外层套 Viewbox 缩放到各档位，保证缩略图形与实际橡皮一致。 -->
+            <ControlTemplate x:Key="EraserGlyphTemplate" TargetType="ContentControl">
+                <Grid Width="40" Height="40">
+                    <Ellipse
+                        Width="38"
+                        Height="38"
+                        Fill="White"
+                        Stroke="#FFC3C3C3"
+                        StrokeThickness="1.2" />
+                    <Rectangle
+                        Width="1.4"
+                        Height="19"
+                        Margin="0,0,8.8,0"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Fill="#FFC3C3C3"
+                        RadiusX="0.7"
+                        RadiusY="0.7" />
+                    <Rectangle
+                        Width="1.4"
+                        Height="19"
+                        Margin="8.8,0,0,0"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Fill="#FFC3C3C3"
+                        RadiusX="0.7"
+                        RadiusY="0.7" />
+                </Grid>
+            </ControlTemplate>
+
             <!-- 应用自绘界面的语义配色：由 AppTheme 切换窗口 RequestedTheme 时自动换档 -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">

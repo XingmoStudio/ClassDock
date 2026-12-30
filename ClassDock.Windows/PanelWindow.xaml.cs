@@ -25,6 +25,9 @@ public sealed partial class PanelWindow : Window
     /// <summary>点击“批注”入口时触发（由 BarWindow 负责切换到批注界面）。</summary>
     public event Action? AnnotationRequested;
 
+    /// <summary>点击“轻白板”入口时触发（由 BarWindow 负责切换到全屏白板）。</summary>
+    public event Action? LightBoardRequested;
+
     /// <summary>点击截图菜单的“整个屏幕”时触发（由 BarWindow 负责收窗、截屏与保存）。</summary>
     public event Action? FullScreenCaptureRequested;
 
@@ -235,8 +238,11 @@ public sealed partial class PanelWindow : Window
             ShowScreenshotMenu();
             return;
         }
-        // 轻白板暂未实现，点击不执行动作
-        if (id == SidebarItemIds.LightBoard) return;
+        if (id == SidebarItemIds.LightBoard)
+        {
+            LightBoardRequested?.Invoke();
+            return;
+        }
         AnnotationRequested?.Invoke();
     }
 

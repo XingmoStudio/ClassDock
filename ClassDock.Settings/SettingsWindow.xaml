@@ -251,17 +251,10 @@
                                 </IconSourceElement>
                             </NavigationViewItem.Icon>
                             <NavigationViewItem.MenuItems>
-                                <NavigationViewItem x:Name="NavAnnotation" Content="批注" Tag="annotation">
+                                <NavigationViewItem x:Name="NavAnnotation" Content="批注与轻白板" Tag="annotation">
                                     <NavigationViewItem.Icon>
                                         <IconSourceElement>
                                             <ic:SymbolIconSource IconVariant="Regular" Symbol="Signature" />
-                                        </IconSourceElement>
-                                    </NavigationViewItem.Icon>
-                                </NavigationViewItem>
-                                <NavigationViewItem Content="轻白板" Tag="lightboard">
-                                    <NavigationViewItem.Icon>
-                                        <IconSourceElement>
-                                            <ic:SymbolIconSource IconVariant="Regular" Symbol="Whiteboard" />
                                         </IconSourceElement>
                                     </NavigationViewItem.Icon>
                                 </NavigationViewItem>
@@ -398,7 +391,7 @@
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             CornerRadius="8">
                             <Image
-                                Source="Assets/Banner.png"
+                                Source="/Assets/Banner.png"
                                 HorizontalAlignment="Stretch"
                                 Stretch="Uniform" />
                         </Border>
@@ -626,10 +619,13 @@
                         <Border Padding="0,0,0,4">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="4">
-                                    <TextBlock
-                                        FontSize="14"
-                                        FontWeight="SemiBold"
-                                        Foreground="{ThemeResource AppTextBrush}" Text="启用测试与调试页" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ic:SymbolIcon IconVariant="Regular" Symbol="Bug" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            FontSize="14"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource AppTextBrush}" Text="启用测试与调试页" />
+                                    </StackPanel>
                                     <TextBlock
                                         FontSize="12"
                                         Foreground="{ThemeResource AppSecondaryTextBrush}"
@@ -649,10 +645,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="抛出错误测试" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="ErrorCircle" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="抛出错误测试" />
+                                </StackPanel>
 
                                 <TextBlock
                                     Margin="0,2,0,0"
@@ -676,10 +675,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="多开实例" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="WindowMultiple" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="多开实例" />
+                                </StackPanel>
 
                                 <Grid Margin="0,6,0,0">
                                     <Grid.ColumnDefinitions>
@@ -713,10 +715,13 @@
                         <!-- 手动触发事件 -->
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="手动触发事件" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Flash" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="手动触发事件" />
+                                </StackPanel>
 
                                 <TextBlock
                                     Margin="0,2,0,0"
@@ -809,10 +814,13 @@
                         <!-- 日志 -->
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="日志" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="DocumentText" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="日志" />
+                                </StackPanel>
                                 <TextBlock
                                     Margin="0,2,0,0"
                                     FontSize="12"
@@ -853,10 +861,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="主题" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Color" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="主题" />
+                                </StackPanel>
 
                                 <!-- 应用主题 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
@@ -992,10 +1003,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="动画" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Play" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="动画" />
+                                </StackPanel>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
@@ -1050,10 +1064,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="显示方式" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Apps" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="显示方式" />
+                                </StackPanel>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
@@ -1182,10 +1199,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="行为" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="ArrowMove" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="行为" />
+                                </StackPanel>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
@@ -1299,10 +1319,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="行为" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Power" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="行为" />
+                                </StackPanel>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
@@ -1396,10 +1419,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="存储" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="HardDrive" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="存储" />
+                                </StackPanel>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnSpacing="24">
@@ -1460,10 +1486,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="备份" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Archive" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="备份" />
+                                </StackPanel>
 
                                 <!-- 周期自动备份 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
@@ -1640,7 +1669,10 @@
                                 <!-- 备份内容：设置必选，其余项尚未实现 -->
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <StackPanel Spacing="10">
-                                        <TextBlock FontSize="13" Text="备份内容" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ic:SymbolIcon IconVariant="Regular" Symbol="Archive" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                            <TextBlock FontSize="13" Text="备份内容" />
+                                        </StackPanel>
                                         <TextBlock
                                             FontSize="12"
                                             Foreground="{ThemeResource AppSecondaryTextBrush}"
@@ -1711,11 +1743,14 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}"
-                                    Text="批注" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Keyboard" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}"
+                                        Text="批注" />
+                                </StackPanel>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnDefinitions="Auto,180,*">
@@ -1800,10 +1835,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="交互模式" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Cursor" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="交互模式" />
+                                </StackPanel>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
@@ -1833,6 +1871,37 @@
                                             Foreground="{ThemeResource AppSecondaryTextBrush}"
                                             TextWrapping="Wrap"
                                             Text="桌面交互模式：适用于个人电脑、平板及鼠标操控的屏幕，兼顾鼠标、触控笔、数位板和触摸操作。大屏触摸模式：适用于触摸大屏，直接在触控大屏上书写和操作。" />
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <ic:SymbolIcon Grid.RowSpan="2" IconVariant="Regular" Symbol="Navigation" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            Text="菜单栏方向" />
+                                        <ComboBox
+                                            x:Name="ToolbarOrientationCombo"
+                                            Grid.Column="2"
+                                            Grid.Row="0"
+                                            MinWidth="180"
+                                            VerticalAlignment="Center"
+                                            SelectionChanged="OnToolbarOrientationChanged">
+                                            <ComboBoxItem Tag="Vertical" Content="纵向" />
+                                            <ComboBoxItem Tag="Horizontal" Content="横向" />
+                                        </ComboBox>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                            TextWrapping="Wrap"
+                                            Text="纵向默认贴在屏幕侧边中部，横向默认贴在屏幕底部；进入批注后可拖动菜单栏顶部的把手调整位置。" />
                                     </Grid>
                                 </Border>
 
@@ -1870,10 +1939,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="书写" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Pen" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="书写" />
+                                </StackPanel>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
@@ -2004,10 +2076,13 @@
 
                         <Border Padding="0,0,0,4">
                             <StackPanel Spacing="4">
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource AppTextBrush}" Text="橡皮" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Eraser" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="橡皮" />
+                                </StackPanel>
 
                                 <Border Style="{StaticResource SettingsCardStyle}">
                                     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
@@ -2017,7 +2092,7 @@
                                             Grid.Row="0"
                                             VerticalAlignment="Center"
                                             FontSize="13"
-                                            Text="笔速橡皮（实验）" />
+                                            Text="自动粗细（笔速橡皮）" />
                                         <ToggleSwitch
                                             x:Name="SpeedEraserSwitch"
                                             Grid.Column="2"
@@ -2035,17 +2110,105 @@
                                             FontSize="12"
                                             Foreground="{ThemeResource AppSecondaryTextBrush}"
                                             TextWrapping="Wrap"
-                                            Text="移动越快橡皮半径越大，慢下来会自动收小（限制在基础半径的 0.6~2.2 倍）。" />
+                                            Text="移动越快橡皮半径越大，慢下来会自动收小；固定大小档位作为基础半径。批注与白板的擦除面板中也能直接开关。" />
                                     </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 轻白板：与批注同页平铺展示，函数定义域等白板专属选项放在这里 -->
+                        <Border Padding="0,0,0,4">
+                            <StackPanel Spacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Shapes" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                    <TextBlock
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource AppTextBrush}" Text="几何" />
+                                </StackPanel>
+
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <StackPanel Spacing="10">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                            <ic:SymbolIcon
+                                                Grid.RowSpan="2"
+                                                IconVariant="Regular"
+                                                Symbol="MathFormula"
+                                                FontSize="18"
+                                                Margin="0,0,12,0"
+                                                VerticalAlignment="Center"
+                                                Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Grid.Row="0"
+                                                VerticalAlignment="Center"
+                                                FontSize="13"
+                                                Text="函数定义域" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Grid.ColumnSpan="2"
+                                                Grid.Row="1"
+                                                Margin="0,4,0,0"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                                TextWrapping="Wrap"
+                                                Text="自定义函数图像绘制时的取值范围，X、Y 的绝对值均不能超过 1000。轻白板与屏幕批注共用同一套绘制内核，两侧同时生效。" />
+                                        </Grid>
+
+                                        <Grid
+                                            ColumnDefinitions="Auto,Auto,Auto,Auto"
+                                            ColumnSpacing="8"
+                                            RowDefinitions="Auto,Auto"
+                                            RowSpacing="10">
+                                            <TextBlock VerticalAlignment="Center" FontSize="13" Text="X 定义域" />
+                                            <NumberBox
+                                                x:Name="FunctionDomainXMinBox"
+                                                Grid.Column="1"
+                                                Width="120"
+                                                PlaceholderText="最小值"
+                                                SpinButtonPlacementMode="Compact"
+                                                ValueChanged="OnFunctionDomainChanged" />
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="13" Text="至" />
+                                            <NumberBox
+                                                x:Name="FunctionDomainXMaxBox"
+                                                Grid.Column="3"
+                                                Width="120"
+                                                PlaceholderText="最大值"
+                                                SpinButtonPlacementMode="Compact"
+                                                ValueChanged="OnFunctionDomainChanged" />
+                                            <TextBlock Grid.Row="1" VerticalAlignment="Center" FontSize="13" Text="Y 定义域" />
+                                            <NumberBox
+                                                x:Name="FunctionDomainYMinBox"
+                                                Grid.Row="1"
+                                                Grid.Column="1"
+                                                Width="120"
+                                                PlaceholderText="最小值"
+                                                SpinButtonPlacementMode="Compact"
+                                                ValueChanged="OnFunctionDomainChanged" />
+                                            <TextBlock Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" FontSize="13" Text="至" />
+                                            <NumberBox
+                                                x:Name="FunctionDomainYMaxBox"
+                                                Grid.Row="1"
+                                                Grid.Column="3"
+                                                Width="120"
+                                                PlaceholderText="最大值"
+                                                SpinButtonPlacementMode="Compact"
+                                                ValueChanged="OnFunctionDomainChanged" />
+                                        </Grid>
+
+                                        <TextBlock
+                                            x:Name="FunctionDomainError"
+                                            FontSize="12"
+                                            Foreground="#FFC42B1C"
+                                            TextWrapping="Wrap"
+                                            Visibility="Collapsed" />
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
                         </Border>
 
                     </StackPanel>
                 </ScrollViewer>
-
-                <!-- 轻白板：页面已独立拆出，内容待填充 -->
-                <Grid x:Name="LightBoardPage" Visibility="Collapsed" />
 
                 <!-- 未开放页面：只保留两行占位文字 -->
                 <Grid x:Name="PlaceholderPage" Visibility="Collapsed">
@@ -2082,7 +2245,7 @@
                                 x:Name="HomeBannerFallback"
                                 ImageFailed="OnHomeBannerFallbackFailed"
                                 ImageOpened="OnHomeBannerFallbackOpened"
-                                Source="Assets/Banner.png"
+                                Source="/Assets/Banner.png"
                                 Stretch="UniformToFill" />
                             <Image
                                 x:Name="HomeBannerRemote"
@@ -2373,36 +2536,6 @@
                                         </Grid>
                                     </Grid>
                                 </Button>
-
-                                <Button
-                                    Grid.Row="2"
-                                    Grid.Column="1"
-                                    Style="{StaticResource HomeFeatureCardStyle}"
-                                    Tag="lightboard"
-                                    Click="OnHomeFeatureCardClick">
-                                    <Grid RowDefinitions="104,Auto">
-                                        <Border Background="{ThemeResource HomeCardNeutralBackgroundBrush}" CornerRadius="7,7,0,0">
-                                            <ic:SymbolIcon IconVariant="Regular" Symbol="Whiteboard" FontSize="30" Foreground="{ThemeResource HomeCardNeutralIconBrush}" />
-                                        </Border>
-                                        <Grid
-                                            Grid.Row="1"
-                                            Padding="14,10,12,12"
-                                            ColumnDefinitions="*,Auto">
-                                            <StackPanel Spacing="2">
-                                                <TextBlock
-                                                    FontSize="14"
-                                                    FontWeight="SemiBold"
-                                                    Text="轻白板" />
-                                                <TextBlock
-                                                    FontSize="12"
-                                                    Foreground="{ThemeResource AppSecondaryTextBrush}"
-                                                    Text="轻量白板与板书相关选项"
-                                                    TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <ic:SymbolIcon IconVariant="Regular" Grid.Column="1" VerticalAlignment="Center" Symbol="ChevronRight" FontSize="12" Foreground="{ThemeResource AppTertiaryTextBrush}" />
-                                        </Grid>
-                                    </Grid>
-                                </Button>
                             </Grid>
 
                             <TextBlock
@@ -2489,16 +2622,6 @@
                                             <ic:SymbolIcon IconVariant="Regular" Grid.Column="2" VerticalAlignment="Center" Symbol="ChevronRight" FontSize="12" Foreground="{ThemeResource AppTertiaryTextBrush}" />
                                         </Grid>
                                     </Button>
-                                    <Button Style="{StaticResource HomeSettingRowStyle}" Tag="lightboard" Click="OnHomeSettingRowClick">
-                                        <Grid ColumnDefinitions="Auto,*,Auto">
-                                            <ic:SymbolIcon IconVariant="Regular" VerticalAlignment="Center" Symbol="Whiteboard" FontSize="18" Foreground="{ThemeResource AppTextBrush}" />
-                                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="1">
-                                                <TextBlock FontSize="14" Text="轻白板" />
-                                                <TextBlock FontSize="12" Foreground="{ThemeResource AppSecondaryTextBrush}" Text="轻量白板与板书相关选项" TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <ic:SymbolIcon IconVariant="Regular" Grid.Column="2" VerticalAlignment="Center" Symbol="ChevronRight" FontSize="12" Foreground="{ThemeResource AppTertiaryTextBrush}" />
-                                        </Grid>
-                                    </Button>
                                 </StackPanel>
                             </Border>
 
@@ -2580,6 +2703,13 @@
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                                         <TextBlock FontSize="13" Text="FluentIcons.WinUI" />
                                         <TextBlock FontSize="11" Foreground="{ThemeResource AppTertiaryTextBrush}" Text="2.2.345" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid ColumnDefinitions="Auto,*" Height="48">
+                                    <ic:SymbolIcon IconVariant="Regular" Grid.Column="0" Margin="0,0,12,0" Symbol="Library" FontSize="14" Foreground="{ThemeResource AppTextBrush}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock FontSize="13" Text="CSharpMath（SharpMath）" />
+                                        <TextBlock FontSize="11" Foreground="{ThemeResource AppTertiaryTextBrush}" Text="0.5.1 · MIT" />
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>

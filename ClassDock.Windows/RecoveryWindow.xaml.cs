@@ -39,11 +39,11 @@ public sealed class RecoveryAction
 /// </summary>
 public sealed partial class RecoveryWindow : Window
 {
-    private readonly Action<RecoveryLaunchMode> _continueWith;
+    private readonly Action<RecoveryLaunchMode, DebugStartupOptions?> _continueWith;
     private readonly ObservableCollection<RecoveryAction> _actions = new();
     private bool _continued;
 
-    public RecoveryWindow(Action<RecoveryLaunchMode> continueWith)
+    public RecoveryWindow(Action<RecoveryLaunchMode, DebugStartupOptions?> continueWith)
     {
         InitializeComponent();
         _continueWith = continueWith;
@@ -115,7 +115,7 @@ public sealed partial class RecoveryWindow : Window
                 Continue(RecoveryLaunchMode.Normal);
                 break;
             case "debug":
-                Continue(RecoveryLaunchMode.Debug);
+                await StartDebugAsync();
                 break;
             case "blank":
                 Continue(RecoveryLaunchMode.BlankConfig);
@@ -142,12 +142,95 @@ public sealed partial class RecoveryWindow : Window
     }
 
     /// <summary>关窗离开恢复模式：先关掉本窗口，再把选择交回 App。</summary>
-    private void Continue(RecoveryLaunchMode mode)
+    private void Continue(RecoveryLaunchMode mode, DebugStartupOptions? debugOptions = null)
     {
         if (_continued) return;
         _continued = true;
         Close();
-        RunContinuation(mode);
+        RunContinuation(mode, debugOptions);
+    }
+
+    /// <summary>调试模式先问收启动选项（可多选），取消则留在恢复界面。</summary>
+    private async Task StartDebugAsync()
+    {
+        var options = await PromptDebugOptionsAsync();
+        if (options is null) return;
+        Continue(RecoveryLaunchMode.Debug, options);
+    }
+
+    /// <summary>调试启动选项：诊断包、Shell 日志、PDB 符号，默认只勾诊断包。</summary>
+    private async Task<DebugStartupOptions?> PromptDebugOptionsAsync()
+    {
+        var diagnostics = new CheckBox { Content = "运行时输出诊断包", IsChecked = true };
+        var shellLog = new CheckBox { Content = "使用 Shell 接收日志" };
+        var symbols = new CheckBox { Content = "获取 PDB 符号文件调试" };
+
+        var panel = new StackPanel { Spacing = 10 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "可多选；不勾选则只记录详细启动日志。",
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = AppTheme.IsDark
+                ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.LightGray)
+                : new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.DimGray)
+        });
+        panel.Children.Add(diagnostics);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "把配置、日志与清单打包成带时间戳的 ZIP，便于事后排查。",
+            Margin = new Thickness(28, -6, 0, 2),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.75
+        });
+        panel.Children.Add(shellLog);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "额外打开控制台窗口，实时输出运行日志。",
+            Margin = new Thickness(28, -6, 0, 2),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.75
+        });
+        panel.Children.Add(symbols);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "把程序目录里的 PDB 符号文件一并放进诊断包。",
+            Margin = new Thickness(28, -6, 0, 2),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.75
+        });
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot,
+            RequestedTheme = AppTheme.CurrentElementTheme,
+            Title = "调试启动选项",
+            Content = panel,
+            PrimaryButtonText = "以调试模式启动",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary
+        };
+        ContentDialogResult result;
+        try
+        {
+            result = await dialog.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            // 对话框弹不出来时留在恢复界面，而不是悄悄按调试模式直接启动
+            ShowStatus(InfoBarSeverity.Error, "无法显示调试选项", ex.Message);
+            return null;
+        }
+        if (result != ContentDialogResult.Primary) return null;
+
+        return new DebugStartupOptions
+        {
+            Diagnostics = diagnostics.IsChecked == true,
+            ShellLog = shellLog.IsChecked == true,
+            FetchSymbols = symbols.IsChecked == true
+        };
     }
 
     /// <summary>直接关闭窗口等同「返回 ClassDock」，避免恢复模式下没有界面也没有进程退出。</summary>
@@ -156,12 +239,12 @@ public sealed partial class RecoveryWindow : Window
         AppTheme.Unapply(Root);
         if (_continued) return;
         _continued = true;
-        RunContinuation(RecoveryLaunchMode.Normal);
+        RunContinuation(RecoveryLaunchMode.Normal, null);
     }
 
     /// <summary>排到消息队列里执行，避免在窗口关闭过程中直接创建新窗口。</summary>
-    private void RunContinuation(RecoveryLaunchMode mode)
-        => DispatcherQueue.TryEnqueue(() => _continueWith(mode));
+    private void RunContinuation(RecoveryLaunchMode mode, DebugStartupOptions? debugOptions = null)
+        => DispatcherQueue.TryEnqueue(() => _continueWith(mode, debugOptions));
 
     /// <summary>顶部 InfoBar 显示本轮操作的结果。</summary>
     private void ShowStatus(InfoBarSeverity severity, string title, string message)

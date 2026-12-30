@@ -49,6 +49,15 @@ public enum AnnotationSampleRate
     Low
 }
 
+/// <summary>批注浮动菜单栏的排列方向。</summary>
+public enum AnnotationToolbarOrientation
+{
+    /// <summary>纵向：默认贴屏幕侧边居中。</summary>
+    Vertical,
+    /// <summary>横向：默认贴屏幕底部居中。</summary>
+    Horizontal
+}
+
 /// <summary>窗口材质：云母 / 亚克力。</summary>
 public enum WindowMaterialMode
 {
@@ -265,6 +274,9 @@ internal static class AppSettings
     /// <summary>批注交互模式。</summary>
     public static AnnotationInteractionMode InteractionMode { get; set; } = AnnotationInteractionMode.Desktop;
 
+    /// <summary>批注浮动菜单栏方向（横向/纵向），进入批注时生效。</summary>
+    public static AnnotationToolbarOrientation ToolbarOrientation { get; set; } = AnnotationToolbarOrientation.Vertical;
+
     /// <summary>是否记住退出前的画笔颜色。</summary>
     public static bool RememberPenColor { get; set; } = true;
 
@@ -285,6 +297,18 @@ internal static class AppSettings
 
     /// <summary>笔速橡皮（实验）：移动越快橡皮半径越大（有上下限）。</summary>
     public static bool SpeedEraser { get; set; }
+
+    /// <summary>函数定义域：x 最小值（绝对值上限 1000）。</summary>
+    public static double FunctionDomainXMin { get; set; } = -10;
+
+    /// <summary>函数定义域：x 最大值（绝对值上限 1000）。</summary>
+    public static double FunctionDomainXMax { get; set; } = 10;
+
+    /// <summary>函数定义域：y 最小值（绝对值上限 1000）。</summary>
+    public static double FunctionDomainYMin { get; set; } = -6;
+
+    /// <summary>函数定义域：y 最大值（绝对值上限 1000）。</summary>
+    public static double FunctionDomainYMax { get; set; } = 6;
 
 #if CLASSDOCK_DEBUG
     private const bool DebugFeaturesEnabledByDefault = true;
@@ -419,6 +443,9 @@ internal static class AppSettings
                     ? Math.Clamp(model.BarVerticalRatioLeft, 0, 1)
                     : 0.5;
                 InteractionMode = Enum.IsDefined(model.InteractionMode) ? model.InteractionMode : AnnotationInteractionMode.Desktop;
+                ToolbarOrientation = Enum.IsDefined(model.ToolbarOrientation)
+                    ? model.ToolbarOrientation
+                    : AnnotationToolbarOrientation.Vertical;
                 RememberPenColor = model.RememberPenColor;
                 LastPenColorArgb = unchecked(model.LastPenColorArgb | (int)0xFF000000);
                 SampleRate = Enum.IsDefined(model.SampleRate) ? model.SampleRate : AnnotationSampleRate.Default;
@@ -428,6 +455,21 @@ internal static class AppSettings
                     : 45;
                 PenTaperCorrection = model.PenTaperCorrection;
                 SpeedEraser = model.SpeedEraser;
+                // 函数定义域：读入时同样限制在 [-1000, 1000] 且保证最小值小于最大值
+                FunctionDomainXMin = ClampDomainValue(model.FunctionDomainXMin, -10);
+                FunctionDomainXMax = ClampDomainValue(model.FunctionDomainXMax, 10);
+                FunctionDomainYMin = ClampDomainValue(model.FunctionDomainYMin, -6);
+                FunctionDomainYMax = ClampDomainValue(model.FunctionDomainYMax, 6);
+                if (FunctionDomainXMin >= FunctionDomainXMax)
+                {
+                    FunctionDomainXMin = -10;
+                    FunctionDomainXMax = 10;
+                }
+                if (FunctionDomainYMin >= FunctionDomainYMax)
+                {
+                    FunctionDomainYMin = -6;
+                    FunctionDomainYMax = 6;
+                }
                 DebugUnlocked = model.DebugUnlocked;
                 DebugEnabled = model.DebugEnabled;
                 OpenHomeByDefault = model.OpenHomeByDefault;
@@ -447,6 +489,10 @@ internal static class AppSettings
         }
         if (migrated) Save();
     }
+
+    /// <summary>把函数定义域限制在 [-1000, 1000]，非法值回落到默认值。</summary>
+    private static double ClampDomainValue(double value, double fallback)
+        => double.IsFinite(value) ? Math.Clamp(value, -1000, 1000) : fallback;
 
     public static void Save()
     {
@@ -475,6 +521,7 @@ internal static class AppSettings
                     BarVerticalRatio = BarVerticalRatio,
                     BarVerticalRatioLeft = BarVerticalRatioLeft,
                     InteractionMode = InteractionMode,
+                    ToolbarOrientation = ToolbarOrientation,
                     RememberPenColor = RememberPenColor,
                     LastPenColorArgb = LastPenColorArgb,
                     SampleRate = SampleRate,
@@ -482,6 +529,10 @@ internal static class AppSettings
                     PalmRejectionThreshold = PalmRejectionThreshold,
                     PenTaperCorrection = PenTaperCorrection,
                     SpeedEraser = SpeedEraser,
+                    FunctionDomainXMin = FunctionDomainXMin,
+                    FunctionDomainXMax = FunctionDomainXMax,
+                    FunctionDomainYMin = FunctionDomainYMin,
+                    FunctionDomainYMax = FunctionDomainYMax,
                     DebugUnlocked = DebugUnlocked,
                     DebugEnabled = DebugEnabled,
                     OpenHomeByDefault = OpenHomeByDefault,
@@ -517,6 +568,7 @@ internal static class AppSettings
         public double BarVerticalRatio { get; set; } = 0.5;
         public double BarVerticalRatioLeft { get; set; } = 0.5;
         public AnnotationInteractionMode InteractionMode { get; set; } = AnnotationInteractionMode.Desktop;
+        public AnnotationToolbarOrientation ToolbarOrientation { get; set; } = AnnotationToolbarOrientation.Vertical;
         public bool RememberPenColor { get; set; } = true;
         public int LastPenColorArgb { get; set; } = unchecked((int)0xFFE81123);
         public AnnotationSampleRate SampleRate { get; set; } = AnnotationSampleRate.Default;
@@ -524,6 +576,10 @@ internal static class AppSettings
         public double PalmRejectionThreshold { get; set; } = 45;
         public bool PenTaperCorrection { get; set; } = true;
         public bool SpeedEraser { get; set; }
+        public double FunctionDomainXMin { get; set; } = -10;
+        public double FunctionDomainXMax { get; set; } = 10;
+        public double FunctionDomainYMin { get; set; } = -6;
+        public double FunctionDomainYMax { get; set; } = 6;
         public bool DebugUnlocked { get; set; } = DebugFeaturesEnabledByDefault;
         public bool DebugEnabled { get; set; } = DebugFeaturesEnabledByDefault;
         public bool OpenHomeByDefault { get; set; }
@@ -1076,7 +1132,10 @@ public partial class App : Application
 
         if (args.Contains(DebugModeArgument))
         {
+            var options = DebugStartupOptions.FromCommandLine(args);
+            if (options.ShellLog) AppLogger.EnableShellOutput();
             AppLogger.Other($"调试模式启动：{string.Join(' ', args)}");
+            AppLogger.Other($"调试选项：{options.Describe()}");
             AppLogger.Other($"程序目录 {AppPaths.Root}；数据目录 {AppPaths.DataDir}；" +
                 $"版本 {typeof(App).Assembly.GetName().Version}");
         }
@@ -1132,12 +1191,13 @@ public partial class App : Application
     /// 恢复窗口关闭后本进程就没有任何窗口了，此时再创建主界面会触发 WinUI 的原生崩溃
     /// （Microsoft.UI.Xaml.dll 访问冲突，表现为闪屏卡住后自动退出），所以统一「拉起新进程 + 退出」。
     /// </remarks>
-    private void ContinueFromRecovery(RecoveryLaunchMode mode)
+    private void ContinueFromRecovery(RecoveryLaunchMode mode, DebugStartupOptions? debugOptions)
     {
         switch (mode)
         {
             case RecoveryLaunchMode.Debug:
-                RestartWithArguments(DebugModeArgument);
+                // 调试选项随启动参数传给新进程，由新进程按选项生成诊断包或接入 shell
+                RestartWithArguments([DebugModeArgument, .. (debugOptions ?? new DebugStartupOptions()).ToArguments()]);
                 break;
 
             case RecoveryLaunchMode.BlankConfig:
@@ -1296,6 +1356,53 @@ public partial class App : Application
         // 双侧显示：按设置在左侧再挂一条侧边栏
         AppSettings.SidebarOptionsChanged += SyncLeftBar;
         SyncLeftBar();
+
+        // 只有主窗口已经激活才算启动成功；调试诊断在后台打包，不阻塞界面。
+        var startupArgs = Environment.GetCommandLineArgs();
+        if (startupArgs.Contains(DebugModeArgument))
+        {
+            if (DebugStartupOptions.OptionsChosen(startupArgs))
+            {
+                RunDebugStartupOptions(DebugStartupOptions.FromCommandLine(startupArgs));
+            }
+            else
+            {
+                // 启动器菜单直接进入调试模式：用独立小窗补问启动选项
+                PromptDebugStartupOptions();
+            }
+        }
+    }
+
+    /// <summary>按调试选项执行：诊断包与 PDB 通过打包输出，Shell 日志已在启动阶段接入。</summary>
+    private static void RunDebugStartupOptions(DebugStartupOptions options)
+    {
+        if (!options.Diagnostics && !options.FetchSymbols) return;
+        var startupSucceededAt = DateTime.Now;
+        _ = Task.Run(() => StartupDiagnostics.Create(startupSucceededAt, options.FetchSymbols));
+    }
+
+    /// <summary>弹出独立的调试选项小窗；选完或跳过后再决定是否出包。</summary>
+    private async void PromptDebugStartupOptions()
+    {
+        try
+        {
+            AppLogger.Other("调试模式：等待选择启动选项");
+            var window = new DebugOptionsWindow();
+            window.Activate();
+            var options = await window.Result;
+            if (options is null)
+            {
+                AppLogger.Other("调试选项：已跳过");
+                return;
+            }
+            if (options.ShellLog) AppLogger.EnableShellOutput();
+            AppLogger.Other($"调试选项：{options.Describe()}");
+            RunDebugStartupOptions(options);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Exception(ex);
+        }
     }
 
     /// <summary>启动动画：进度条推进的同时创建主窗口，结束后淡出闪屏。

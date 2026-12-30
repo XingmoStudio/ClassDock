@@ -2,7 +2,8 @@
     x:Class="ClassDock.AnnotationCanvasWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:ic="using:FluentIcons.WinUI">
+    xmlns:ic="using:FluentIcons.WinUI"
+    xmlns:local="using:ClassDock">
     <!--
       全屏批注层：底层是进入批注时抓取的屏幕快照，上层是透明画布，
       右侧竖排工具栏直接叠在同一窗口里（避免多窗口争夺置顶层级）。
@@ -156,6 +157,8 @@
 
         <Image x:Name="Snapshot" Stretch="Fill" IsHitTestVisible="False" />
         <Canvas x:Name="InkLayer" />
+        <!-- 框选与对象手柄层：只承载选择框、调整手柄和浮动操作条，其余区域不挡笔迹 -->
+        <Canvas x:Name="SelectionLayer" />
         <!-- 尺规图层：刻度尺等工具浮在笔迹之上，但不参与保存合成；
              尺身会拦截指针事件（避免在尺子上画出笔迹），按钮因此可点击 -->
         <Canvas x:Name="RulerLayer" />
@@ -438,13 +441,24 @@
                     </StackPanel>
                 </Button>
 
+                <!-- 自动粗细：移动越快橡皮越大，固定档位作为基础半径 -->
+                <ToggleSwitch
+                    x:Name="EraserAutoSizeSwitch"
+                    Width="108"
+                    VerticalAlignment="Center"
+                    Header="自动粗细"
+                    OffContent=""
+                    OnContent=""
+                    Toggled="OnEraserAutoSizeToggled"
+                    ToolTipService.ToolTip="移动越快橡皮越大，慢下来自动收小" />
+
                 <!-- 竖向分隔线 -->
                 <Border
                     Width="1"
                     Margin="0,4"
                     Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
-                <!-- 三档大小 -->
+                <!-- 三档大小：直接用对应尺寸的橡皮擦图形预览 -->
                 <StackPanel VerticalAlignment="Center" Spacing="8">
                     <TextBlock
                         x:Name="EraserSizeLabel"
@@ -452,35 +466,52 @@
                         FontSize="12"
                         Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                         Text="大小 中" />
-                    <StackPanel Orientation="Horizontal" Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
                         <Border
-                            Width="28" Height="28"
+                            Width="40" Height="40"
                             Background="Transparent"
                             PointerPressed="OnEraserSizePresetPressed"
-                            Tag="6">
-                            <Ellipse Width="8" Height="8" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                            Tag="6"
+                            ToolTipService.ToolTip="小">
+                            <Viewbox
+                                Width="16" Height="16"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                                <ContentControl IsHitTestVisible="False" Template="{StaticResource EraserGlyphTemplate}" />
+                            </Viewbox>
                         </Border>
                         <Border
-                            Width="28" Height="28"
+                            Width="40" Height="40"
                             Background="Transparent"
                             PointerPressed="OnEraserSizePresetPressed"
-                            Tag="12">
-                            <Ellipse Width="14" Height="14" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                            Tag="12"
+                            ToolTipService.ToolTip="中">
+                            <Viewbox
+                                Width="26" Height="26"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                                <ContentControl IsHitTestVisible="False" Template="{StaticResource EraserGlyphTemplate}" />
+                            </Viewbox>
                         </Border>
                         <Border
-                            Width="28" Height="28"
+                            Width="40" Height="40"
                             Background="Transparent"
                             PointerPressed="OnEraserSizePresetPressed"
-                            Tag="20">
-                            <Ellipse Width="20" Height="20" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                            Tag="20"
+                            ToolTipService.ToolTip="大">
+                            <Viewbox
+                                Width="38" Height="38"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                                <ContentControl IsHitTestVisible="False" Template="{StaticResource EraserGlyphTemplate}" />
+                            </Viewbox>
                         </Border>
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <!-- 几何图形设置面板（浅色）：两行图形选择 + 三档粗细。
-             几何图形已选中时再点一次按钮弹出/收起 -->
+        <!-- 几何图形设置面板：分类卡片 + 粗细 + 线型，与白板共用。 -->
         <Border
             x:Name="ShapesPanel"
             Margin="0,0,80,0"
@@ -490,72 +521,10 @@
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
             CornerRadius="{ThemeResource OverlayCornerRadius}"
-            Padding="14"
+            Padding="12"
             Visibility="Collapsed"
             PointerPressed="OnCardPressed">
-            <StackPanel Spacing="8">
-                <!-- 第一行：矩形 / 三角形 / 直线 / 箭头 / 圆形 -->
-                <StackPanel x:Name="ShapeRow1" Orientation="Horizontal" Spacing="4">
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Rectangle" ToolTipService.ToolTip="矩形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M4.5 5.5h11v9h-11z" />
-                    </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Triangle" ToolTipService.ToolTip="三角形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M10 4.5 L16 15.5 H4 Z" />
-                    </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Line" ToolTipService.ToolTip="直线">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H16.5" />
-                    </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Arrow" ToolTipService.ToolTip="箭头">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H15 M10.5 5.5 L15.5 10 L10.5 14.5" />
-                    </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Circle" ToolTipService.ToolTip="圆形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M4.5 10 a5.5 5.5 0 1 0 11 0 a5.5 5.5 0 1 0 -11 0 z" />
-                    </Border>
-                </StackPanel>
-                <!-- 第二行：圆角矩形 / 直角三角形 / 虚线箭头 / 椭圆 / 虚线 -->
-                <StackPanel x:Name="ShapeRow2" Orientation="Horizontal" Spacing="4">
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="RoundedRectangle" ToolTipService.ToolTip="圆角矩形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M6.5 4.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" />
-                    </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="RightTriangle" ToolTipService.ToolTip="直角三角形">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M5 4.5 V15.5 H16 Z" />
-                    </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="DashedArrow" ToolTipService.ToolTip="虚线箭头">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeDashArray="2,2" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H15 M10.5 5.5 L15.5 10 L10.5 14.5" />
-                    </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="Ellipse" ToolTipService.ToolTip="椭圆">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Stretch="None" Data="M3 10 a7 4.5 0 1 0 14 0 a7 4.5 0 1 0 -14 0 z" />
-                    </Border>
-                    <Border Width="32" Height="32" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeOptionPressed" Tag="DashedLine" ToolTipService.ToolTip="虚线">
-                        <Path Width="20" Height="20" Fill="Transparent" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeDashArray="2,2" StrokeThickness="1.5" Stretch="None" Data="M3.5 10 H16.5" />
-                    </Border>
-                </StackPanel>
-                <!-- 分隔线 + 三档粗细（右对齐斜杠，越粗越高） -->
-                <Border Height="1" Margin="0,2" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-                <StackPanel x:Name="ShapeThicknessRow" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
-                    <Border Width="30" Height="30" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeThicknessPressed" Tag="2" ToolTipService.ToolTip="细">
-                        <Border Width="16" Height="2.5" Background="{ThemeResource TextFillColorSecondaryBrush}" CornerRadius="1.25" RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <RotateTransform Angle="-45" />
-                            </Border.RenderTransform>
-                        </Border>
-                    </Border>
-                    <Border Width="30" Height="30" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeThicknessPressed" Tag="3.5" ToolTipService.ToolTip="中">
-                        <Border Width="16" Height="4" Background="{ThemeResource TextFillColorSecondaryBrush}" CornerRadius="2" RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <RotateTransform Angle="-45" />
-                            </Border.RenderTransform>
-                        </Border>
-                    </Border>
-                    <Border Width="30" Height="30" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnShapeThicknessPressed" Tag="5" ToolTipService.ToolTip="粗">
-                        <Border Width="16" Height="5.5" Background="{ThemeResource TextFillColorSecondaryBrush}" CornerRadius="2.75" RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <RotateTransform Angle="-45" />
-                            </Border.RenderTransform>
-                        </Border>
-                    </Border>
-                </StackPanel>
-            </StackPanel>
+            <local:GeometryPanel x:Name="GeometrySettings" SettingsChanged="OnGeometrySettingsChanged" />
         </Border>
 
         <!-- 工具面板：列表排布的工具选项。选中尺规工具即弹出，再点一次收起 -->
@@ -701,20 +670,100 @@
             </StackPanel>
         </Border>
 
-        <!-- 白色圆角竖条卡片：靠右侧垂直居中 -->
+        <!-- 几何绘制确认条：多步绘制显示步骤提示，其余图形画完后确认或取消。 -->
+        <Border
+            x:Name="ShapeConfirmBar"
+            Margin="0,0,0,96"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="10,7"
+            Visibility="Collapsed"
+            PointerPressed="OnCardPressed">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock
+                    x:Name="ShapeConfirmStep"
+                    VerticalAlignment="Center"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock
+                    x:Name="ShapeConfirmTitle"
+                    VerticalAlignment="Center"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Button
+                    x:Name="ShapeConfirmOk"
+                    Style="{StaticResource ToolButtonStyle}"
+                    ToolTipService.ToolTip="确认绘制"
+                    Click="OnShapeConfirmOk">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Checkmark" FontSize="16" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                </Button>
+                <Button
+                    x:Name="ShapeConfirmCancel"
+                    Style="{StaticResource ToolButtonStyle}"
+                    ToolTipService.ToolTip="取消绘制"
+                    Click="OnShapeConfirmCancel">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Dismiss" FontSize="16" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <TextBlock
+            x:Name="ShapeAngleLabel"
+            Margin="0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            FontSize="14"
+            FontWeight="SemiBold"
+            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
+        <!-- 浮动菜单栏：顶部把手可在画布内任意拖动，横/纵向由设置决定 -->
         <Border
             x:Name="Card"
             Width="56"
-            Margin="0,0,12,0"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Center"
+            Margin="0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
             Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
             CornerRadius="{ThemeResource OverlayCornerRadius}"
             Padding="6"
             PointerPressed="OnCardPressed">
-            <StackPanel Spacing="2">
+            <StackPanel x:Name="ToolbarItems" Spacing="2">
+                <!-- 拖动手柄 -->
+                <Border
+                    x:Name="ToolbarHandle"
+                    Width="44"
+                    Height="24"
+                    Background="Transparent"
+                    PointerPressed="OnToolbarHandlePressed"
+                    PointerMoved="OnToolbarHandleMoved"
+                    PointerReleased="OnToolbarHandleReleased"
+                    PointerCaptureLost="OnToolbarHandleReleased"
+                    ToolTipService.ToolTip="拖动调整菜单位置">
+                    <ic:SymbolIcon
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IconVariant="Regular"
+                        Symbol="ReOrderDotsVertical"
+                        FontSize="16"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Border>
+                <!-- 选择：框选、整体移动/缩放/旋转，可克隆与删除 -->
+                <ToggleButton
+                    x:Name="SelectButton"
+                    Style="{StaticResource ToolToggleStyle}"
+                    ToolTipService.ToolTip="选择"
+                    Click="OnToolClick">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Cursor" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                </ToggleButton>
                 <!-- 画笔 -->
                 <ToggleButton
                     x:Name="PenButton"
@@ -724,6 +773,23 @@
                     Click="OnToolClick">
                     <ic:SymbolIcon IconVariant="Regular" Symbol="Pen" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                 </ToggleButton>
+                <!-- 撤销 / 重做：紧跟画笔，原有仅画笔工具下展开的逻辑不变 -->
+                <Button
+                    x:Name="UndoButton"
+                    Style="{StaticResource ToolButtonStyle}"
+                    ToolTipService.ToolTip="撤销 (Ctrl+Z)"
+                    Visibility="Collapsed"
+                    Click="OnUndoClick">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="ArrowUndo" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                </Button>
+                <Button
+                    x:Name="RedoButton"
+                    Style="{StaticResource ToolButtonStyle}"
+                    ToolTipService.ToolTip="重做 (Ctrl+Y)"
+                    Visibility="Collapsed"
+                    Click="OnRedoClick">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="ArrowRedo" FontSize="18" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                </Button>
                 <!-- 几何图形 -->
                 <ToggleButton
                     x:Name="ShapesButton"
@@ -750,6 +816,7 @@
                 </ToggleButton>
                 <!-- 分隔 -->
                 <Border
+                    x:Name="ToolbarSeparator"
                     Height="1"
                     Margin="8,4"
                     Background="{ThemeResource DividerStrokeColorDefaultBrush}" />

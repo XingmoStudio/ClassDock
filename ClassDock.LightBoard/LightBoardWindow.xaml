@@ -1,0 +1,948 @@
+<Window
+    x:Class="ClassDock.LightBoardWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ic="using:FluentIcons.WinUI"
+    xmlns:local="using:ClassDock"
+    Title="轻白板">
+    <Grid x:Name="Root" Background="#103F36">
+        <Grid.Resources>
+            <Style
+                x:Key="BoardToolStyle"
+                BasedOn="{StaticResource DefaultToggleButtonStyle}"
+                TargetType="ToggleButton">
+                <Setter Property="MinWidth" Value="60" />
+                <Setter Property="Height" Value="62" />
+                <Setter Property="Margin" Value="2" />
+                <Setter Property="Padding" Value="6,4" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style
+                x:Key="BoardActionStyle"
+                BasedOn="{StaticResource DefaultButtonStyle}"
+                TargetType="Button">
+                <Setter Property="MinWidth" Value="60" />
+                <Setter Property="Height" Value="62" />
+                <Setter Property="Margin" Value="2" />
+                <Setter Property="Padding" Value="6,4" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style
+                x:Key="ToolCardStyle"
+                BasedOn="{StaticResource DefaultButtonStyle}"
+                TargetType="Button">
+                <Setter Property="Width" Value="70" />
+                <Setter Property="Height" Value="80" />
+                <Setter Property="Margin" Value="2" />
+                <Setter Property="Padding" Value="4,6" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style
+                x:Key="PageButtonStyle"
+                BasedOn="{StaticResource DefaultButtonStyle}"
+                TargetType="Button">
+                <Setter Property="Width" Value="48" />
+                <Setter Property="Height" Value="56" />
+                <Setter Property="Padding" Value="2" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style
+                x:Key="PenKindStyle"
+                BasedOn="{StaticResource DefaultToggleButtonStyle}"
+                TargetType="ToggleButton">
+                <Setter Property="Height" Value="38" />
+                <Setter Property="Padding" Value="12,0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Style>
+
+            <!-- 更多菜单里的“设置白板背景”：颜色 + 样式两块，紧凑排版。 -->
+            <Flyout x:Key="BackgroundFlyout" Placement="Top">
+                <StackPanel Width="268" Spacing="8">
+                    <TextBlock
+                        Margin="2,0,0,0"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="背景颜色" />
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Width="56" Height="42" Padding="0" Background="#FF103F36" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Click="OnBoardBackgroundColorClick" CornerRadius="6" Tag="#FF103F36" ToolTipService.ToolTip="墨绿" />
+                            <Button Width="56" Height="42" Padding="0" Background="#FF17324F" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Click="OnBoardBackgroundColorClick" CornerRadius="6" Tag="#FF17324F" ToolTipService.ToolTip="深蓝" />
+                            <Button Width="56" Height="42" Padding="0" Background="#FF2B2F33" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Click="OnBoardBackgroundColorClick" CornerRadius="6" Tag="#FF2B2F33" ToolTipService.ToolTip="深灰" />
+                            <Button Width="56" Height="42" Padding="0" Background="#FFFFFFFF" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Click="OnBoardBackgroundColorClick" CornerRadius="6" Tag="#FFFFFFFF" ToolTipService.ToolTip="纯白" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Width="56" Height="42" Padding="0" Background="#FFF3E7CE" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Click="OnBoardBackgroundColorClick" CornerRadius="6" Tag="#FFF3E7CE" ToolTipService.ToolTip="牛皮纸" />
+                            <Button Width="56" Height="42" Padding="0" Background="#FFE8EAED" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Click="OnBoardBackgroundColorClick" CornerRadius="6" Tag="#FFE8EAED" ToolTipService.ToolTip="浅灰" />
+                            <Button Width="56" Height="42" Padding="0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Click="OnBoardCustomColorClick" CornerRadius="6" Tag="Custom" ToolTipService.ToolTip="自定义颜色">
+                                <Border CornerRadius="5">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Offset="0" Color="#FFF25555" />
+                                            <GradientStop Offset="0.3" Color="#FFF2C94C" />
+                                            <GradientStop Offset="0.55" Color="#FF27AE60" />
+                                            <GradientStop Offset="0.8" Color="#FF2F80ED" />
+                                            <GradientStop Offset="1" Color="#FF9B51E0" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock
+                        Margin="2,4,0,0"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="背景样式" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button
+                            Width="84"
+                            Height="68"
+                            Padding="4"
+                            Background="Transparent"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            Click="OnBoardBackgroundStyleClick"
+                            CornerRadius="6"
+                            Tag="Blank">
+                            <StackPanel Spacing="4">
+                                <Border
+                                    Width="58"
+                                    Height="26"
+                                    Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4" />
+                                <TextBlock HorizontalAlignment="Center" FontSize="11" Text="空白" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            Width="84"
+                            Height="68"
+                            Padding="4"
+                            Background="Transparent"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            Click="OnBoardBackgroundStyleClick"
+                            CornerRadius="6"
+                            Tag="Dot">
+                            <StackPanel Spacing="4">
+                                <Border
+                                    Width="58"
+                                    Height="26"
+                                    Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4">
+                                    <Canvas Width="56" Height="24">
+                                        <Ellipse Width="2" Height="2" Canvas.Left="10" Canvas.Top="7" Fill="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <Ellipse Width="2" Height="2" Canvas.Left="24" Canvas.Top="7" Fill="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <Ellipse Width="2" Height="2" Canvas.Left="38" Canvas.Top="7" Fill="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <Ellipse Width="2" Height="2" Canvas.Left="17" Canvas.Top="16" Fill="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <Ellipse Width="2" Height="2" Canvas.Left="31" Canvas.Top="16" Fill="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <Ellipse Width="2" Height="2" Canvas.Left="45" Canvas.Top="16" Fill="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    </Canvas>
+                                </Border>
+                                <TextBlock HorizontalAlignment="Center" FontSize="11" Text="点阵" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            Width="84"
+                            Height="68"
+                            Padding="4"
+                            Background="Transparent"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            Click="OnBoardBackgroundStyleClick"
+                            CornerRadius="6"
+                            Tag="Grid">
+                            <StackPanel Spacing="4">
+                                <Border
+                                    Width="58"
+                                    Height="26"
+                                    Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4">
+                                    <Canvas Width="56" Height="24">
+                                        <Line X1="14" Y1="0" X2="14" Y2="24" Stroke="{ThemeResource TextFillColorTertiaryBrush}" StrokeThickness="0.8" />
+                                        <Line X1="28" Y1="0" X2="28" Y2="24" Stroke="{ThemeResource TextFillColorTertiaryBrush}" StrokeThickness="0.8" />
+                                        <Line X1="42" Y1="0" X2="42" Y2="24" Stroke="{ThemeResource TextFillColorTertiaryBrush}" StrokeThickness="0.8" />
+                                        <Line X1="0" Y1="8" X2="56" Y2="8" Stroke="{ThemeResource TextFillColorTertiaryBrush}" StrokeThickness="0.8" />
+                                        <Line X1="0" Y1="16" X2="56" Y2="16" Stroke="{ThemeResource TextFillColorTertiaryBrush}" StrokeThickness="0.8" />
+                                    </Canvas>
+                                </Border>
+                                <TextBlock HorizontalAlignment="Center" FontSize="11" Text="网格" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Flyout>
+
+            <!-- 自定义背景色：渐变图标点开后用 ColorPicker 取色 -->
+            <Flyout x:Key="CustomBackgroundFlyout" Placement="Top">
+                <StackPanel Width="288" Spacing="8">
+                    <TextBlock
+                        Margin="2,0,0,0"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="自定义背景色" />
+                    <ColorPicker
+                        x:Name="BoardBackgroundColorPicker"
+                        ColorChanged="OnBoardCustomColorChanged"
+                        ColorSpectrumShape="Box"
+                        IsAlphaEnabled="False"
+                        IsColorChannelTextInputVisible="False"
+                        IsHexInputVisible="True" />
+                </StackPanel>
+            </Flyout>
+        </Grid.Resources>
+        <!-- 背景网格与当前页笔迹分离，切页时只重建笔迹层。 -->
+        <Canvas x:Name="GridLayer" IsHitTestVisible="False" />
+        <Canvas
+            x:Name="InkLayer"
+            Background="Transparent"
+            PointerPressed="OnPointerPressed"
+            PointerMoved="OnPointerMoved"
+            PointerReleased="OnPointerReleased"
+            PointerCaptureLost="OnPointerCaptureLost"
+            PointerExited="OnPointerExited" />
+        <!-- 框选与对象手柄层：只承载选择框和调整手柄，其余区域不挡笔迹。 -->
+        <Canvas x:Name="SelectionLayer" />
+        <Canvas x:Name="LaserLayer" IsHitTestVisible="False" />
+        <!-- 尺规层：白板直尺、三角板、量角器与圆规放在这一层。 -->
+        <Canvas x:Name="RulerLayer" />
+
+        <!-- 每根擦除指针都有独立的圆形黑板擦视觉。 -->
+        <Canvas x:Name="EraserLayer" IsHitTestVisible="False">
+            <Viewbox
+                x:Name="EraserVisual"
+                Width="40"
+                Height="40"
+                Visibility="Collapsed">
+                <Grid Width="40" Height="40">
+                    <Ellipse
+                        Width="38"
+                        Height="38"
+                        Fill="White"
+                        Stroke="#C3C3C3"
+                        StrokeThickness="1.2" />
+                    <Rectangle
+                        Width="1.4"
+                        Height="19"
+                        Margin="0,0,8.8,0"
+                        RadiusX="0.7"
+                        RadiusY="0.7"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Fill="#C3C3C3" />
+                    <Rectangle
+                        Width="1.4"
+                        Height="19"
+                        Margin="8.8,0,0,0"
+                        RadiusX="0.7"
+                        RadiusY="0.7"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Fill="#C3C3C3" />
+                </Grid>
+            </Viewbox>
+        </Canvas>
+
+        <!-- 与屏幕批注一致的画笔细节面板，横向尺寸适当加长。 -->
+        <Border
+            x:Name="PenPanel"
+            Margin="0,0,0,104"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="18"
+            Visibility="Collapsed"
+            PointerPressed="OnCardPressed">
+            <Grid ColumnSpacing="18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="380" />
+                    <ColumnDefinition Width="132" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="14">
+                    <Grid
+                        x:Name="ThicknessPreviewArea"
+                        Height="108"
+                        PointerEntered="OnPreviewAreaEntered"
+                        PointerExited="OnPreviewAreaExited">
+                        <Path
+                            Width="380"
+                            Height="108"
+                            Data="M10,76 C50,24 120,18 190,54 C250,84 320,84 370,38"
+                            Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                            StrokeEndLineCap="Round"
+                            StrokeStartLineCap="Round"
+                            StrokeLineJoin="Round"
+                            Stretch="None" />
+                        <Slider
+                            x:Name="ThicknessSlider"
+                            Width="340"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            IsHitTestVisible="False"
+                            Maximum="16"
+                            Minimum="1"
+                            Opacity="0"
+                            StepFrequency="0.5"
+                            Value="3"
+                            ValueChanged="OnThicknessChanged" />
+                    </Grid>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            x:Name="ThicknessLabel"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            Text="粗细 3" />
+                        <StackPanel
+                            Grid.Column="1"
+                            Margin="24,0,0,0"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="18">
+                            <Border Width="30" Height="30" Background="Transparent" PointerPressed="OnThicknessPresetPressed" Tag="2">
+                                <Ellipse Width="4" Height="4" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Border>
+                            <Border Width="30" Height="30" Background="Transparent" PointerPressed="OnThicknessPresetPressed" Tag="5">
+                                <Ellipse Width="7" Height="7" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Border>
+                            <Border Width="30" Height="30" Background="Transparent" PointerPressed="OnThicknessPresetPressed" Tag="9">
+                                <Ellipse Width="10" Height="10" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Border>
+                            <Border Width="30" Height="30" Background="Transparent" PointerPressed="OnThicknessPresetPressed" Tag="14">
+                                <Ellipse Width="13" Height="13" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <Button
+                            Grid.Column="2"
+                            Width="30"
+                            Height="30"
+                            Padding="0"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="OnPinSliderClick"
+                            ToolTipService.ToolTip="固定显示粗细滑块">
+                            <ic:SymbolIcon IconVariant="Regular" Symbol="ChevronUp" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Button>
+                    </Grid>
+
+                    <Grid x:Name="SwatchGrid" ColumnSpacing="10" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Grid.Column="0" Width="40" Height="40" Background="#FFFFFFFF" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFFFFFFF" />
+                        <Border Grid.Row="0" Grid.Column="1" Width="40" Height="40" Background="#FFFF8C00" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFFF8C00" />
+                        <Border Grid.Row="0" Grid.Column="2" Width="40" Height="40" Background="#FFFFC300" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFFFC300" />
+                        <Border Grid.Row="0" Grid.Column="3" Width="40" Height="40" Background="#FF6BB5D8" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF6BB5D8" />
+                        <Border Grid.Row="0" Grid.Column="4" Width="40" Height="40" Background="#FF5FD35F" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF5FD35F" />
+                        <Border Grid.Row="0" Grid.Column="5" Width="40" Height="40" Background="#FFFF4FA3" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFFF4FA3" />
+                        <Border Grid.Row="1" Grid.Column="0" Width="40" Height="40" Background="#FF1A1A1A" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF1A1A1A" />
+                        <Border Grid.Row="1" Grid.Column="1" Width="40" Height="40" Background="#FF4B3FD9" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF4B3FD9" />
+                        <Border Grid.Row="1" Grid.Column="2" Width="40" Height="40" Background="#FFE81123" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FFE81123" />
+                        <Border Grid.Row="1" Grid.Column="3" Width="40" Height="40" Background="#FF2F7DD1" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF2F7DD1" />
+                        <Border Grid.Row="1" Grid.Column="4" Width="40" Height="40" Background="#FF1F6B33" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" PointerPressed="OnSwatchPressed" Tag="#FF1F6B33" />
+                        <Border
+                            x:Name="ColorWheelSwatch"
+                            Grid.Row="1"
+                            Grid.Column="5"
+                            Width="40"
+                            Height="40"
+                            Background="#FFFFFFFF"
+                            BorderBrush="#1F000000"
+                            BorderThickness="1"
+                            CornerRadius="20"
+                            PointerPressed="OnColorWheelPressed"
+                            ToolTipService.ToolTip="更多颜色">
+                            <Grid>
+                                <Ellipse>
+                                    <Ellipse.Fill>
+                                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                            <GradientStop Offset="0" Color="#FFFF2D2D" />
+                                            <GradientStop Offset="0.17" Color="#FFFFCC00" />
+                                            <GradientStop Offset="0.34" Color="#FF5FD35F" />
+                                            <GradientStop Offset="0.5" Color="#FF2FD9C5" />
+                                            <GradientStop Offset="0.67" Color="#FF3D7DFF" />
+                                            <GradientStop Offset="0.84" Color="#FFA24DFF" />
+                                            <GradientStop Offset="1" Color="#FFFF2D8F" />
+                                        </LinearGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <Ellipse Width="13" Height="13" Fill="#FFFFFFFF" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+
+                <Border
+                    Grid.Column="1"
+                    Padding="6"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                    <StackPanel VerticalAlignment="Center" Spacing="6">
+                        <ToggleButton x:Name="LaserButton" Style="{StaticResource PenKindStyle}" ToolTipService.ToolTip="抬笔后自动淡出" Click="OnPenKindClick">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="LaserTool" FontSize="18" />
+                                <TextBlock VerticalAlignment="Center" FontSize="13" Text="激光笔" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="HighlighterButton" Style="{StaticResource PenKindStyle}" ToolTipService.ToolTip="半透明宽笔触" Click="OnPenKindClick">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="Highlight" FontSize="18" />
+                                <TextBlock VerticalAlignment="Center" FontSize="13" Text="荧光笔" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="HardPenButton" IsChecked="True" Style="{StaticResource PenKindStyle}" ToolTipService.ToolTip="粗细均匀、无笔锋" Click="OnPenKindClick">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="Pen" FontSize="18" />
+                                <TextBlock VerticalAlignment="Center" FontSize="13" Text="硬笔" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="SoftPenButton" Style="{StaticResource PenKindStyle}" ToolTipService.ToolTip="带笔锋，快速提笔出尖" Click="OnPenKindClick">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <ic:SymbolIcon IconVariant="Regular" Symbol="CalligraphyPen" FontSize="18" />
+                                <TextBlock VerticalAlignment="Center" FontSize="13" Text="软笔" />
+                            </StackPanel>
+                        </ToggleButton>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- 橡皮菜单保留清空与三档大小，整体比批注面板更宽。 -->
+        <Border
+            x:Name="EraserPanel"
+            MinWidth="360"
+            Margin="0,0,0,104"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="18"
+            Visibility="Collapsed"
+            PointerPressed="OnCardPressed">
+            <StackPanel Orientation="Horizontal" Spacing="22">
+                <Button
+                    Width="72"
+                    Height="84"
+                    Padding="4"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ToolTipService.ToolTip="清空当前页笔迹"
+                    Click="OnEraserClearClick">
+                    <StackPanel VerticalAlignment="Center" Spacing="8">
+                        <ic:SymbolIcon IconVariant="Regular" Symbol="Delete" FontSize="20" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="清空" />
+                    </StackPanel>
+                </Button>
+                <ToggleSwitch
+                    x:Name="EraserAutoSizeSwitch"
+                    Width="112"
+                    VerticalAlignment="Center"
+                    Header="自动粗细"
+                    OffContent=""
+                    OnContent=""
+                    Toggled="OnEraserAutoSizeToggled"
+                    ToolTipService.ToolTip="移动越快橡皮越大，慢下来自动收小" />
+                <Border Width="1" Margin="0,4" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <StackPanel VerticalAlignment="Center" Spacing="12">
+                    <TextBlock
+                        x:Name="EraserSizeLabel"
+                        FontSize="13"
+                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                        Text="大小 中" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Width="46" Height="46" Background="Transparent" PointerPressed="OnEraserSizePresetPressed" Tag="6" ToolTipService.ToolTip="小">
+                            <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ContentControl IsHitTestVisible="False" Template="{StaticResource EraserGlyphTemplate}" />
+                            </Viewbox>
+                        </Border>
+                        <Border Width="46" Height="46" Background="Transparent" PointerPressed="OnEraserSizePresetPressed" Tag="12" ToolTipService.ToolTip="中">
+                            <Viewbox Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ContentControl IsHitTestVisible="False" Template="{StaticResource EraserGlyphTemplate}" />
+                            </Viewbox>
+                        </Border>
+                        <Border Width="46" Height="46" Background="Transparent" PointerPressed="OnEraserSizePresetPressed" Tag="20" ToolTipService.ToolTip="大">
+                            <Viewbox Width="44" Height="44" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ContentControl IsHitTestVisible="False" Template="{StaticResource EraserGlyphTemplate}" />
+                            </Viewbox>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 几何绘制确认条：多步绘制显示步骤提示，其余图形画完后确认或取消。 -->
+        <Border
+            x:Name="ShapeConfirmBar"
+            Margin="0,0,0,104"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="10,7"
+            Visibility="Collapsed"
+            PointerPressed="OnCardPressed">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock
+                    x:Name="ShapeConfirmStep"
+                    VerticalAlignment="Center"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock
+                    x:Name="ShapeConfirmTitle"
+                    VerticalAlignment="Center"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Text="确认绘制" />
+                <Button
+                    x:Name="ShapeConfirmOk"
+                    Width="36"
+                    Height="32"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ToolTipService.ToolTip="确认绘制"
+                    Click="OnShapeConfirmOk">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Checkmark" FontSize="16" />
+                </Button>
+                <Button
+                    x:Name="ShapeConfirmCancel"
+                    Width="36"
+                    Height="32"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ToolTipService.ToolTip="取消绘制"
+                    Click="OnShapeConfirmCancel">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Dismiss" FontSize="16" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <TextBlock
+            x:Name="ShapeAngleLabel"
+            Margin="0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            FontSize="14"
+            FontWeight="SemiBold"
+            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
+        <!-- 几何细节面板：与屏幕批注共用分类、粗细和线型。 -->
+        <Border
+            x:Name="ShapesPanel"
+            Margin="0,0,0,104"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="12"
+            Visibility="Collapsed"
+            PointerPressed="OnCardPressed">
+            <local:GeometryPanel x:Name="GeometrySettings" />
+        </Border>
+
+        <!-- 工具面板：尺规与对象都是独立项，点一下才把对应工具放进白板。 -->
+        <Border
+            x:Name="ToolsPanel"
+            Margin="0,0,0,104"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="12"
+            Visibility="Collapsed"
+            PointerPressed="OnCardPressed">
+            <StackPanel Spacing="6">
+                <TextBlock
+                    Margin="4,0,0,0"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="尺规" />
+                <StackPanel Orientation="Horizontal">
+                    <Button
+                        Style="{StaticResource ToolCardStyle}"
+                        Click="OnRulerToolClick"
+                        Tag="Ruler"
+                        ToolTipService.ToolTip="放入一把直尺（可拖动、旋转、调长度）">
+                        <StackPanel Spacing="4">
+                            <Path
+                                Width="36"
+                                Height="30"
+                                Data="M2,20 H34 V27 H2 Z M7,20 V24 M12,20 V22 M17,20 V24 M22,20 V22 M27,20 V24 M32,20 V22"
+                                Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                                StrokeThickness="1.1"
+                                Stretch="None" />
+                            <TextBlock HorizontalAlignment="Center" FontSize="11" Text="直尺" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Style="{StaticResource ToolCardStyle}"
+                        Click="OnRulerToolClick"
+                        Tag="Triangle45"
+                        ToolTipService.ToolTip="放入一块 45° 三角板">
+                        <StackPanel Spacing="4">
+                            <Path
+                                Width="36"
+                                Height="30"
+                                Data="M4,27 H33 L4,7 Z"
+                                Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                                StrokeThickness="1.1"
+                                Stretch="None" />
+                            <TextBlock HorizontalAlignment="Center" FontSize="11" Text="45° 板" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Style="{StaticResource ToolCardStyle}"
+                        Click="OnRulerToolClick"
+                        Tag="Triangle3060"
+                        ToolTipService.ToolTip="放入一块 30°-60° 三角板">
+                        <StackPanel Spacing="4">
+                            <Path
+                                Width="36"
+                                Height="30"
+                                Data="M4,27 H33 L4,14 Z"
+                                Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                                StrokeThickness="1.1"
+                                Stretch="None" />
+                            <TextBlock HorizontalAlignment="Center" FontSize="11" Text="30° 板" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Style="{StaticResource ToolCardStyle}"
+                        Click="OnRulerToolClick"
+                        Tag="Protractor"
+                        ToolTipService.ToolTip="放入一把量角器">
+                        <StackPanel Spacing="4">
+                            <Path
+                                Width="36"
+                                Height="30"
+                                Data="M3,26 A15,15 0 0 1 33,26 Z M8,26 V23 M13,26 V24 M23,26 V24 M28,26 V23"
+                                Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                                StrokeThickness="1.1"
+                                Stretch="None" />
+                            <TextBlock HorizontalAlignment="Center" FontSize="11" Text="量角器" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Style="{StaticResource ToolCardStyle}"
+                        Click="OnRulerToolClick"
+                        Tag="Compass"
+                        ToolTipService.ToolTip="放入一只圆规">
+                        <StackPanel Spacing="4">
+                            <Path
+                                Width="36"
+                                Height="30"
+                                Data="M18,7 L9,27 M18,7 L27,27 M15,6 A3,3 0 1 0 21,6 A3,3 0 1 0 15,6"
+                                Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                                StrokeThickness="1.1"
+                                Stretch="None" />
+                            <TextBlock HorizontalAlignment="Center" FontSize="11" Text="圆规" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock
+                    Margin="4,4,0,0"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="对象" />
+                <StackPanel Orientation="Horizontal">
+                    <Button
+                        Style="{StaticResource ToolCardStyle}"
+                        Click="OnImportImageClick"
+                        ToolTipService.ToolTip="从本机选择图片插入白板">
+                        <StackPanel Spacing="4">
+                            <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="Image" FontSize="24" />
+                            <TextBlock HorizontalAlignment="Center" FontSize="11" Text="导入图片" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock
+                    Margin="4,4,0,0"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="空间" />
+                <StackPanel Orientation="Horizontal">
+                    <Button
+                        Style="{StaticResource ToolCardStyle}"
+                        Click="OnSaveSpaceClick"
+                        ToolTipService.ToolTip="保存白板空间文件 (.cws)">
+                        <StackPanel Spacing="4">
+                            <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="Save" FontSize="24" />
+                            <TextBlock HorizontalAlignment="Center" FontSize="11" Text="保存" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 类 Windows 虚拟桌面的横向页面概览。 -->
+        <Border
+            x:Name="PageOverview"
+            MaxWidth="1200"
+            Margin="20,0,20,104"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="12"
+            Visibility="Collapsed"
+            PointerPressed="OnCardPressed">
+            <Grid RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="页面" />
+                <Button
+                    Grid.Column="0"
+                    Width="32"
+                    Height="32"
+                    HorizontalAlignment="Right"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnClosePageOverviewClick"
+                    ToolTipService.ToolTip="收起页面概览">
+                    <ic:SymbolIcon IconVariant="Regular" Symbol="Dismiss" FontSize="14" />
+                </Button>
+                <ListView
+                    x:Name="PageList"
+                    Grid.Row="1"
+                    Height="174"
+                    IsItemClickEnabled="False"
+                    SelectionMode="None"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                    ScrollViewer.HorizontalScrollMode="Enabled"
+                    ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                    ScrollViewer.VerticalScrollMode="Disabled">
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+                </ListView>
+            </Grid>
+        </Border>
+
+        <!-- 左下翻页栏。 -->
+        <Border
+            x:Name="LeftPageBar"
+            Margin="20,0,0,20"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="4"
+            PointerPressed="OnCardPressed">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="MoreButton" Style="{StaticResource PageButtonStyle}" ToolTipService.ToolTip="更多">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="Top">
+                            <MenuFlyoutItem Text="设置白板背景" Click="OnBackgroundSettingsClick">
+                                <MenuFlyoutItem.Icon>
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="PaintBrush" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="最小化白板" Click="OnMinimizeClick">
+                                <MenuFlyoutItem.Icon>
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Subtract" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="关闭白板" Click="OnCloseClick">
+                                <MenuFlyoutItem.Icon>
+                                    <ic:SymbolIcon IconVariant="Regular" Symbol="Dismiss" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <StackPanel Spacing="3">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="Navigation" FontSize="18" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="11" Text="更多" />
+                    </StackPanel>
+                </Button>
+                <Rectangle Width="1" Height="34" Margin="4,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Button x:Name="LeftPreviousButton" Style="{StaticResource PageButtonStyle}" Click="OnPreviousPageClick" ToolTipService.ToolTip="上一页">
+                    <StackPanel Spacing="3">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="ChevronLeft" FontSize="18" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="11" Text="上一页" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource PageButtonStyle}" Click="OnPageOverviewClick" ToolTipService.ToolTip="查看全部页面">
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock x:Name="LeftPageText" HorizontalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="1" />
+                        <TextBlock x:Name="LeftTotalText" HorizontalAlignment="Center" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="/ 1" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource PageButtonStyle}" Click="OnAddPageClick" ToolTipService.ToolTip="在当前页后加页">
+                    <StackPanel Spacing="3">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="Add" FontSize="18" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="11" Text="加页" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!-- 右下翻页栏与左侧同步，仅省略“更多”。 -->
+        <Border
+            x:Name="RightPageBar"
+            Margin="0,0,20,20"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="4"
+            PointerPressed="OnCardPressed">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="RightPreviousButton" Style="{StaticResource PageButtonStyle}" Click="OnPreviousPageClick" ToolTipService.ToolTip="上一页">
+                    <StackPanel Spacing="3">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="ChevronLeft" FontSize="18" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="11" Text="上一页" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource PageButtonStyle}" Click="OnPageOverviewClick" ToolTipService.ToolTip="查看全部页面">
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock x:Name="RightPageText" HorizontalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="1" />
+                        <TextBlock x:Name="RightTotalText" HorizontalAlignment="Center" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="/ 1" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource PageButtonStyle}" Click="OnAddPageClick" ToolTipService.ToolTip="在当前页后加页">
+                    <StackPanel Spacing="3">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="Add" FontSize="18" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="11" Text="加页" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <Border
+            x:Name="ToolBar"
+            Margin="0,0,0,20"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Padding="4"
+            PointerPressed="OnCardPressed">
+            <StackPanel Orientation="Horizontal">
+                <ToggleButton x:Name="SelectTool" Style="{StaticResource BoardToolStyle}" Click="OnToolClick" IsChecked="True" ToolTipService.ToolTip="选择">
+                    <StackPanel Spacing="4">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="Cursor" FontSize="22" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="选择" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="DrawTool" Style="{StaticResource BoardToolStyle}" Click="OnToolClick" DoubleTapped="OnPenToolDoubleTapped" ToolTipService.ToolTip="绘制；再次单击或双击打开设置">
+                    <StackPanel Spacing="4">
+                        <ic:SymbolIcon x:Name="DrawToolIcon" HorizontalAlignment="Center" IconVariant="Regular" Symbol="Edit" FontSize="22" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="绘制" />
+                    </StackPanel>
+                </ToggleButton>
+                <Button
+                    x:Name="UndoButton"
+                    Style="{StaticResource BoardActionStyle}"
+                    Click="OnUndoClick"
+                    ToolTipService.ToolTip="撤销 (Ctrl+Z)">
+                    <StackPanel Spacing="4">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="ArrowUndo" FontSize="22" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="撤销" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="RedoButton"
+                    Style="{StaticResource BoardActionStyle}"
+                    Click="OnRedoClick"
+                    ToolTipService.ToolTip="重做 (Ctrl+Y)">
+                    <StackPanel Spacing="4">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="ArrowRedo" FontSize="22" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="重做" />
+                    </StackPanel>
+                </Button>
+                <Rectangle Width="1" Height="36" Margin="4,0" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <ToggleButton x:Name="GeometryTool" Style="{StaticResource BoardToolStyle}" Click="OnToolClick" DoubleTapped="OnGeometryToolDoubleTapped" ToolTipService.ToolTip="几何；再次单击或双击打开设置">
+                    <StackPanel Spacing="4">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="Shapes" FontSize="22" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="几何" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="EraseTool" Style="{StaticResource BoardToolStyle}" Click="OnToolClick" DoubleTapped="OnEraserToolDoubleTapped" ToolTipService.ToolTip="擦除；再次单击或双击打开设置">
+                    <StackPanel Spacing="4">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="Eraser" FontSize="22" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="擦除" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="ToolsTool" Style="{StaticResource BoardToolStyle}" Click="OnToolClick" ToolTipService.ToolTip="工具">
+                    <StackPanel Spacing="4">
+                        <ic:SymbolIcon HorizontalAlignment="Center" IconVariant="Regular" Symbol="Toolbox" FontSize="22" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="工具" />
+                    </StackPanel>
+                </ToggleButton>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

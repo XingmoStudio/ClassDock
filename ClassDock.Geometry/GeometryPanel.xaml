@@ -1,0 +1,200 @@
+<UserControl
+    x:Class="ClassDock.GeometryPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ClassDock">
+    <Grid x:Name="PanelRoot" MinWidth="360" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 分类与参考保持一致；卡片显示实际轮廓和名称。 -->
+        <Pivot x:Name="CategoryTabs">
+            <PivotItem Header="常规">
+                <GridView
+                    x:Name="CommonShapeGrid"
+                    Margin="0,6,0,0"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnShapeItemClick"
+                    ItemsSource="{x:Bind CommonShapes}"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                    ScrollViewer.HorizontalScrollMode="Disabled"
+                    SelectionMode="Single">
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="local:GeometryShapeOption">
+                            <Grid Width="88" Height="70" Padding="4">
+                                <StackPanel VerticalAlignment="Center" Spacing="5">
+                                    <Viewbox Width="30" Height="30" HorizontalAlignment="Center">
+                                        <Polyline
+                                            Width="32"
+                                            Height="32"
+                                            Points="{x:Bind IconPoints}"
+                                            Stretch="Uniform"
+                                            Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                                            StrokeEndLineCap="Round"
+                                            StrokeLineJoin="Round"
+                                            StrokeStartLineCap="Round"
+                                            StrokeThickness="1.5" />
+                                    </Viewbox>
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Text="{x:Bind Name}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+            </PivotItem>
+            <PivotItem Header="立体">
+                <GridView
+                    x:Name="SolidShapeGrid"
+                    Margin="0,6,0,0"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnShapeItemClick"
+                    ItemsSource="{x:Bind SolidShapes}"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                    ScrollViewer.HorizontalScrollMode="Disabled"
+                    SelectionMode="Single">
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="local:GeometryShapeOption">
+                            <Grid Width="88" Height="70" Padding="4">
+                                <StackPanel VerticalAlignment="Center" Spacing="5">
+                                    <Viewbox Width="30" Height="30" HorizontalAlignment="Center">
+                                        <Polyline Width="32" Height="32" Points="{x:Bind IconPoints}" Stretch="Uniform" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeEndLineCap="Round" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeThickness="1.5" />
+                                    </Viewbox>
+                                    <TextBlock HorizontalAlignment="Center" FontSize="12" Text="{x:Bind Name}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+            </PivotItem>
+            <PivotItem Header="坐标与函数">
+                <StackPanel Margin="0,6,0,0" Spacing="8">
+                    <!-- 自定义函数：输入框 + 绘制，上方先做合法性检查 -->
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="FunctionInput"
+                            PlaceholderText="输入 f(x)，例如 sin(x)+x^2、1/x、e^x"
+                            Text="sin(x)" />
+                        <Button
+                            Grid.Column="1"
+                            MinWidth="64"
+                            Click="OnApplyFunctionClick"
+                            Content="绘制" />
+                    </Grid>
+                    <TextBlock
+                        x:Name="FunctionError"
+                        FontSize="11"
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        TextWrapping="Wrap"
+                        Visibility="Collapsed" />
+                    <GridView
+                        x:Name="CoordinateShapeGrid"
+                        IsItemClickEnabled="True"
+                        ItemClick="OnShapeItemClick"
+                        ItemsSource="{x:Bind CoordinateShapes}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        ScrollViewer.HorizontalScrollMode="Disabled"
+                        SelectionMode="Single">
+                        <GridView.ItemTemplate>
+                            <DataTemplate x:DataType="local:GeometryShapeOption">
+                                <Grid Width="88" Height="70" Padding="4">
+                                    <StackPanel VerticalAlignment="Center" Spacing="5">
+                                        <Viewbox Width="30" Height="30" HorizontalAlignment="Center">
+                                            <Polyline Width="32" Height="32" Points="{x:Bind IconPoints}" Stretch="Uniform" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeEndLineCap="Round" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeThickness="1.5" />
+                                        </Viewbox>
+                                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="{x:Bind Name}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </GridView.ItemTemplate>
+                    </GridView>
+                </StackPanel>
+            </PivotItem>
+        </Pivot>
+
+        <!-- 仅棱柱/棱锥显示：3～8 条侧棱，默认四棱。 -->
+        <Border
+            x:Name="PrismSidesRow"
+            Grid.Row="1"
+            Padding="4,0,4,4"
+            Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock
+                    x:Name="PrismSidesLabel"
+                    VerticalAlignment="Center"
+                    FontSize="12"
+                    Text="正棱柱" />
+                <RadioButtons
+                    x:Name="PolygonSidesChoices"
+                    SelectedIndex="1"
+                    SelectionChanged="OnPolygonSidesChanged">
+                    <RadioButton Content="3" MinWidth="34" />
+                    <RadioButton Content="4" MinWidth="34" />
+                    <RadioButton Content="5" MinWidth="34" />
+                    <RadioButton Content="6" MinWidth="34" />
+                    <RadioButton Content="7" MinWidth="34" />
+                    <RadioButton Content="8" MinWidth="34" />
+                </RadioButtons>
+            </StackPanel>
+        </Border>
+
+        <Border
+            Grid.Row="2"
+            Padding="12,9"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource ControlCornerRadius}">
+            <StackPanel Spacing="8">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="34" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="粗细" />
+                    <Slider
+                        x:Name="ThicknessSlider"
+                        Grid.Column="1"
+                        Maximum="10"
+                        Minimum="1"
+                        StepFrequency="1"
+                        Value="3"
+                        ValueChanged="OnThicknessChanged" />
+                    <TextBlock
+                        x:Name="ThicknessText"
+                        Grid.Column="2"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Text="3" />
+                </Grid>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="线条" />
+                    <RadioButtons
+                        x:Name="LineStyleChoices"
+                        Grid.Column="1"
+                        SelectedIndex="0"
+                        SelectionChanged="OnLineStyleChanged">
+                        <RadioButton Content="实线" Tag="Solid" />
+                        <RadioButton Content="虚线" Tag="Dash" />
+                        <RadioButton Content="点线" Tag="Dot" />
+                    </RadioButtons>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

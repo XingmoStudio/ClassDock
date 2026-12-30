@@ -40,6 +40,10 @@ public sealed partial class BarWindow : Window
     private AnnotationCanvasWindow? _annoCanvas;
     private bool _annotationActive;
 
+    // 全屏轻白板会话
+    private LightBoardWindow? _lightBoard;
+    private bool _lightBoardActive;
+
     // 屏幕度量（物理像素 / DIP）
     private int _screenWpx, _screenHpx;
     private double _scale = 1;
@@ -89,9 +93,18 @@ public sealed partial class BarWindow : Window
                 _annoCanvas?.Close();
                 _annoCanvas = null;
             }
+            if (_lightBoard is not null)
+            {
+                _lightBoardActive = false;
+                _lightBoard.ExitRequested -= ExitLightBoard;
+                _lightBoard.Closed -= OnLightBoardClosed;
+                _lightBoard.Close();
+                _lightBoard = null;
+            }
             if (_panel is not null)
             {
                 _panel.AnnotationRequested -= EnterAnnotation;
+                _panel.LightBoardRequested -= EnterLightBoard;
                 _panel.FullScreenCaptureRequested -= CaptureFullScreen;
                 _panel.RectCaptureRequested -= CaptureRect;
                 _panel.FreeCaptureRequested -= CaptureFree;
@@ -203,6 +216,7 @@ public sealed partial class BarWindow : Window
         {
             _panel = new PanelWindow { Side = _side };
             _panel.AnnotationRequested += EnterAnnotation;
+            _panel.LightBoardRequested += EnterLightBoard;
             _panel.FullScreenCaptureRequested += CaptureFullScreen;
             _panel.RectCaptureRequested += CaptureRect;
             _panel.FreeCaptureRequested += CaptureFree;
@@ -559,6 +573,45 @@ public sealed partial class BarWindow : Window
         {
             AppLogger.Exception(ex);
         }
+    }
+
+    // ── 全屏轻白板会话 ──
+
+    /// <summary>进入轻白板：收起面板并显示全屏窗口。</summary>
+    private void EnterLightBoard()
+    {
+        if (_panel is null || _lightBoardActive) return;
+        _lightBoardActive = true;
+
+        StopFocusWatch();
+        StopAnim();
+        _panel.IsOpen = false;
+        _panel.AppWindow.Hide();
+
+        var board = new LightBoardWindow();
+        _lightBoard = board;
+        board.ExitRequested += ExitLightBoard;
+        board.Closed += OnLightBoardClosed;
+        board.ShowFullscreen(_screenWpx, _screenHpx);
+    }
+
+    /// <summary>关闭白板；真正的收尾统一放在 Closed 事件中。</summary>
+    private void ExitLightBoard()
+    {
+        if (_lightBoardActive) _lightBoard?.Close();
+    }
+
+    /// <summary>白板关闭后恢复主面板；侧边栏自身退出时不做恢复。</summary>
+    private void OnLightBoardClosed(object? sender, WindowEventArgs args)
+    {
+        if (sender is not LightBoardWindow board) return;
+        board.ExitRequested -= ExitLightBoard;
+        board.Closed -= OnLightBoardClosed;
+        if (ReferenceEquals(_lightBoard, board)) _lightBoard = null;
+        if (!_lightBoardActive) return;
+
+        _lightBoardActive = false;
+        OpenPanelAnimated();
     }
 
     // ── 屏幕批注会话（画布 + 同窗口内的竖排工具栏） ──

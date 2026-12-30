@@ -11,7 +11,9 @@ internal enum MeasureKind
 {
     Protractor,
     Triangle45,
-    Triangle3060
+    Triangle3060,
+    Ruler,
+    Compass
 }
 
 /// <summary>量具上的手势状态。</summary>
@@ -222,6 +224,12 @@ internal abstract class MeasureTool
                 break;
             }
         }
+        OnAfterPointerMoved();
+    }
+
+    /// <summary>子类可在指针移动后追加自己的处理（例如圆规画弧采样）。</summary>
+    protected virtual void OnAfterPointerMoved()
+    {
     }
 
     public void EndGesture()

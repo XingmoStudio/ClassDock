@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
@@ -21,6 +23,31 @@ public static class AppLogger
 {
     private static readonly object SyncRoot = new();
     private static string? _logPath;
+    private static bool _shellOutput;
+
+    [DllImport("kernel32.dll")]
+    private static extern bool AllocConsole();
+
+    /// <summary>调试启动选项「使用 Shell 接收日志」：打开控制台并同步输出每一行日志。</summary>
+    public static void EnableShellOutput()
+    {
+        if (_shellOutput) return;
+        _shellOutput = true;
+        try
+        {
+            // 已经有控制台（例如从终端启动）时直接复用，不再重复分配
+            if (AllocConsole())
+            {
+                Console.OutputEncoding = Encoding.UTF8;
+                Console.Title = "ClassDock 运行日志";
+            }
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] ClassDock 日志已接入 shell");
+        }
+        catch
+        {
+            // 控制台不可用时仍保留文件日志
+        }
+    }
 
     /// <summary>日志文件路径（data\logs\app.log）。</summary>
     public static string LogPath =>
@@ -52,10 +79,25 @@ public static class AppLogger
                 Directory.CreateDirectory(AppPaths.LogsDir);
                 File.AppendAllText(LogPath, line + Environment.NewLine, Encoding.UTF8);
             }
+            if (_shellOutput) WriteShell(line);
         }
         catch
         {
             // 日志写入失败不影响主流程
+        }
+    }
+
+    /// <summary>同步到 shell：控制台可见，同时写调试器输出，便于附加调试器时查看。</summary>
+    private static void WriteShell(string line)
+    {
+        Debug.WriteLine(line);
+        try
+        {
+            Console.WriteLine(line);
+        }
+        catch
+        {
+            // 控制台已关闭时忽略
         }
     }
 
