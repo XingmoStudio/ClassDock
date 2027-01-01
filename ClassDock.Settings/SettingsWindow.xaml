@@ -435,7 +435,7 @@
                             CornerRadius="8"
                             Padding="16,14,16,14">
                             <StackPanel Spacing="4">
-                                <TextBlock FontSize="13" Text="Copyright (c) 2026 XingmoStudio" />
+                                <TextBlock FontSize="13" Text="Copyright (c) 2027 XingmoStudio" />
                                 <TextBlock
                                     FontSize="12"
                                     Foreground="{ThemeResource AppSecondaryTextBrush}"
